@@ -96,7 +96,7 @@ const notes=document.getElementById('notes').value.trim();
 if(!customer||!phone||!address){toast('يرجى تعبئة الاسم والهاتف والعنوان');return;}
 if(!cart.length){toast('السلة فارغة');return;}
 if(!sb){toast('تعذر الاتصال بخدمة الطلبات حالياً');return;}
-const orderItems=cart.map(x=>({product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier_name||'غير محدد',supplier_catalog:x.supplier_catalog||'',size:x.size,color:x.color,quantity:x.qty,unit_price:Number(x.price),line_total:Number(x.price)*Number(x.qty)}));
+const orderItems=cart.map(x=>({product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier_name||'غير محدد',supplier_catalog:x.supplier_catalog||'',supplier_price_aed:Number(x.supplier_price_aed)||0,size:x.size,color:x.color,quantity:x.qty,unit_price:Number(x.price),line_total:Number(x.price)*Number(x.qty)}));
 const total=orderItems.reduce((sum,x)=>sum+x.line_total,0);
 const {data,error}=await sb.rpc('submit_store_order_for_user',{p_customer_name:customer,p_customer_phone:phone,p_customer_address:address,p_customer_notes:notes,p_items:orderItems,p_total:total});
 if(error){console.error('submit_store_order:',error);toast('ما قدرنا نسجل الطلب: '+error.message);return;}
