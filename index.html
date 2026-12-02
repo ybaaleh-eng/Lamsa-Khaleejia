@@ -46,7 +46,7 @@
 <div><label>الألوان (افصل بينها بفاصلة)</label><input id="aColors" placeholder="أسود, كحلي, بني"></div>
 </div><label>رابط صورة المنتج</label><input id="aImage" type="url" placeholder="https://..."><label>وصف المنتج</label><textarea id="aDescription"></textarea>
 <div class="adminActions"><button class="primary" onclick="saveProduct()">حفظ المنتج</button><button class="filter" onclick="resetProductForm()">إفراغ الحقول</button><button class="filter" onclick="adminLogout()">تسجيل الخروج</button></div>
-<div class="adminStats" id="adminStats"><div class="statCard"><b id="statUsers">—</b><span>المستخدمون</span></div><div class="statCard"><b id="statOrders">—</b><span>الطلبات</span></div><div class="statCard"><b id="statProducts">—</b><span>المنتجات</span></div></div>
+<div class="notice" style="margin-top:18px"><b>مصادر التوريد — للإدارة فقط</b><br>دبي: <a href="https://rizqe.co/collections/abayas" target="_blank" rel="noopener">Rizqé — كتالوج عبايات جاهزة</a> · <a href="https://mahbeergarments.com/wholesale/catalogue" target="_blank" rel="noopener">Mahbeer Garments — كتالوج جملة</a><br>عجمان: <a href="https://alruqiu.ae/" target="_blank" rel="noopener">AL RUQIU — تصنيع وجملة</a> · <a href="https://www.saudafashion.com/contact" target="_blank" rel="noopener">Sauda Fashion — استفسارات جملة</a><br><small>هذه روابط موردين للتواصل وطلب الكتالوج والتسعير؛ لم يتم تفعيل مزامنة مخزون أو أسعار مباشرة منهم بعد.</small></div><div class="adminStats" id="adminStats"><div class="statCard"><b id="statUsers">—</b><span>المستخدمون</span></div><div class="statCard"><b id="statOrders">—</b><span>الطلبات</span></div><div class="statCard"><b id="statProducts">—</b><span>المنتجات</span></div></div>
 <div class="adminOrders"><div class="adminSectionHead"><h3>طلبات الزبائن</h3><button class="filter" onclick="loadAdminDashboardData()">تحديث البيانات</button></div><div id="adminOrdersList" class="details">جارٍ تحميل الطلبات...</div></div>
 <div class="adminProducts"><h3>إضافة / تعديل المنتجات</h3><div id="adminProductList" class="details">جارٍ التحميل...</div></div></div></div></div>
 <div class="toast" id="toast"></div>
@@ -63,13 +63,14 @@ let items=[
 ];
 let selected=null,cart=[];
 function render(cat='الكل'){const root=document.getElementById('products');if(!root)return;const visible=items.filter(p=>cat==='الكل'||p.cat===cat);root.innerHTML=visible.length?visible.map(p=>`<article class="product"><div class="photo"><img src="${p.img}" alt="${p.name}" loading="lazy" onerror="this.style.display='none'"><span class="tag">${p.cat}</span></div><div class="pinfo"><h3>${p.name}</h3><div class="sub">كود ${p.id}</div><div class="price">$${p.price} <small>دولار أمريكي</small></div><button onclick="choose('${p.id}')">اختاري التفاصيل</button></div></article>`).join(''):'<p class="details">عم نجهّز المنتجات حالياً. جرّبي تحديث الصفحة بعد قليل.</p>';}
-document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');render(b.dataset.cat)}));
+document.querySelectorAll('.filters [data-cat]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filters [data-cat]').forEach(x=>x.classList.remove('active'));b.classList.add('active');render(b.dataset.cat||'الكل')}));
 function choose(id){selected=items.find(x=>x.id===id);document.getElementById('modalTitle').textContent=selected.name;document.getElementById('modalDesc').textContent=selected.desc+' • السعر المبدئي: '+selected.price+' دولار أمريكي';openModal('productModal')}
 function addToCart(){let q=Math.max(1,Math.min(5,Number(document.getElementById('qty').value)||1));cart.push({...selected,size:document.getElementById('size').value,color:document.getElementById('color').value,qty:q});document.getElementById('count').textContent=cart.reduce((s,x)=>s+x.qty,0);closeModal('productModal');toast('انضافت القطعة للسلة')}
 function openCart(){document.getElementById('cartItems').innerHTML=cart.length?cart.map((x,i)=>`<div style="padding:10px 0;border-bottom:1px solid #eee"><b>${x.name}</b><br>المقاس ${x.size} • ${x.color} • الكمية ${x.qty}<br>$${x.price*x.qty} <button style="float:left;border:0;background:none;color:#a44" onclick="removeItem(${i})">حذف</button></div>`).join(''):'السلة فارغة حالياً.';openModal('cartModal')}
 function removeItem(i){cart.splice(i,1);document.getElementById('count').textContent=cart.reduce((s,x)=>s+x.qty,0);openCart()}
 function checkout(){if(!cart.length){toast('السلة فارغة');return}closeModal('cartModal');openModal('checkoutModal')}
 async function submitDemo(){
+if(!sb){toast('خدمة الطلبات غير متاحة حالياً. أعيدي تحميل الصفحة.');return;}
 const {data:{session}}=await sb.auth.getSession();if(!session){closeModal('checkoutModal');openAccount();toast('سجّلي الدخول أولاً لإرسال الطلب ومتابعته بحسابك');return;}
 const customer=document.getElementById('customer').value.trim();
 const phone=document.getElementById('phone').value.trim();
@@ -78,7 +79,7 @@ const notes=document.getElementById('notes').value.trim();
 if(!customer||!phone||!address){toast('يرجى تعبئة الاسم والهاتف والعنوان');return;}
 if(!cart.length){toast('السلة فارغة');return;}
 if(!sb){toast('تعذر الاتصال بخدمة الطلبات حالياً');return;}
-const orderItems=cart.map(x=>({product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier||'Rizqé Dubai',supplier_catalog:x.source||'https://rizqe.co/collections/abayas',size:x.size,color:x.color,quantity:x.qty,unit_price:x.price,line_total:x.price*x.qty}));
+const orderItems=cart.map(x=>({product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier||'مورد المتجر',supplier_catalog:x.source||'',size:x.size,color:x.color,quantity:x.qty,unit_price:x.price,line_total:x.price*x.qty}));
 const total=orderItems.reduce((sum,x)=>sum+x.line_total,0);
 const {data,error}=await sb.rpc('submit_store_order_for_user',{p_customer_name:customer,p_customer_phone:phone,p_customer_address:address,p_customer_notes:notes,p_items:orderItems,p_total:total});
 if(error){console.error('submit_store_order:',error);toast('ما قدرنا نسجل الطلب: '+error.message);return;}
@@ -93,7 +94,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_cMqIopDCHaeWrjysX8V2YQ_x37SUfpB';
 const sb=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY) : null;
 
 let customerSession=null;
-function openAccount(){openModal('accountModal');refreshAccountUI();}
+function openAccount(){const modal=document.getElementById('accountModal');if(!modal)return;modal.classList.add('show');refreshAccountUI();}
 async function initCustomerAuth(){if(!sb)return;const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();sb.auth.onAuthStateChange((_event,session)=>{customerSession=session;refreshAccountNav();if(document.getElementById('accountModal').classList.contains('show'))refreshAccountUI();});}
 function refreshAccountNav(){const b=document.getElementById('accountNavBtn');if(b)b.textContent=customerSession?'حسابي':'دخول / حساب جديد';}
 async function refreshAccountUI(){const forms=document.getElementById('authForms'),dash=document.getElementById('accountDashboard');if(!forms||!dash)return;forms.style.display='block';dash.style.display='none';if(!sb){toast('خدمة الحسابات لم تتحمل. حدّثي الصفحة وجربي مرة ثانية.');return;}try{const {data:{session},error}=await sb.auth.getSession();if(error)throw error;customerSession=session;forms.style.display=session?'none':'block';dash.style.display=session?'block':'none';if(session){document.getElementById('accountWelcome').textContent='أهلاً فيكي، '+(session.user.user_metadata?.full_name||session.user.email)+' — طلباتك محفوظة بحسابك.';await loadMyOrders();}}catch(e){console.error('Account session:',e);toast('تعذر فتح الحساب: '+(e.message||'خطأ اتصال'));}}
@@ -150,6 +151,8 @@ async function loadStoreProducts(){const seedItems=items.slice();if(!sb){render(
 if(location.hash==='#admin'){openAdmin();}
 loadStoreProducts();
 initCustomerAuth();
+const accountButton=document.getElementById('accountNavBtn');
+if(accountButton)accountButton.addEventListener('click',function(ev){ev.preventDefault();openAccount();});
 
 render();
 </script>
