@@ -370,7 +370,7 @@ async async function loadCentralSupplierCatalog(){
  }catch(e){console.warn('Central supplier catalogue not ready:',e.message);}
  finally{window.centralSupplierCatalogLoading=false;render(currentProductFilter||'الكل');}
 }
-async function startSupplierCatalogLoading(){
+async async function startSupplierCatalogLoading(){
  await loadCentralSupplierCatalog();
  loadMobileDepartmentCatalog();
  if(!sb)return;
