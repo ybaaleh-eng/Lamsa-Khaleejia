@@ -753,8 +753,13 @@ const notes=document.getElementById('notes').value.trim();
 if(!customer||!phone||!area||!addressDetails){toast('يرجى تعبئة الاسم والهاتف واختيار المنطقة وكتابة العنوان بالتفصيل');return;}
 if(!cart.length){toast('السلة فارغة');return;}
 if(!sb){toast('تعذر الاتصال بخدمة الطلبات حالياً');return;}
-const orderItems=cart.map(x=>({product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier_name||'غير محدد',supplier_catalog:x.supplier_catalog||'',supplier_price_aed:Number(x.supplier_price_aed)||0,supplier_price_usd:Number(x.supplier_price_usd)||0,supplier_currency:x.supplier_currency||'',size:x.size,color:x.color,quantity:x.qty,unit_price:Number(x.price),line_total:Number(x.price)*Number(x.qty)}));
-const total=orderItems.reduce((sum,x)=>sum+x.line_total,0);
+const orderItems=cart.map(x=>{
+ const qty=Math.max(1,Math.min(5,Number(x.qty)||1));
+ const rawPrice=Number(x.price);
+ const unitPrice=Number.isFinite(rawPrice)&&rawPrice>0?Math.round(rawPrice*100)/100:0;
+ return {product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier_name||'غير محدد',supplier_catalog:x.supplier_catalog||'',supplier_price_aed:Number(x.supplier_price_aed)||0,supplier_price_usd:Number(x.supplier_price_usd)||0,supplier_currency:x.supplier_currency||'',size:x.size||'غير محدد',color:x.color||'غير محدد',quantity:qty,unit_price:unitPrice,line_total:Math.round(unitPrice*qty*100)/100,price_confirmed:unitPrice>0};
+});
+const total=Math.round(orderItems.reduce((sum,x)=>sum+(x.unit_price>0?x.line_total:0),0)*100)/100;
 const {data,error}=await sb.rpc('submit_store_order_for_user',{p_customer_name:customer,p_customer_phone:phone,p_customer_address:address,p_customer_notes:notes,p_items:orderItems,p_total:total});
 if(error){console.error('submit_store_order:',error);toast('ما قدرنا نسجل الطلب: '+error.message);return;}
 cart=[];saveCart();updateCartCount();
