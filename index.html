@@ -12,17 +12,7 @@
 <meta property="og:url" content="https://lamsa-khaleejia.pages.dev/"><meta property="og:image" content="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1200&q=85">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="لمسة خليجية | عبايات خليجية أنيقة"><meta name="twitter:description" content="متجر أزياء عائلية يخدم الرحيبة ومناطق القلمون: عبايات وأحذية وملابس أطفال وحقائب.">
 <title>عبايات وكلاشات وعطور ومكياج وملابس أطفال في الرحيبة والقلمون | لمسة خليجية</title>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"لمسة خليجية","url":"https://lamsa-khaleejia.pages.dev/","description":"متجر أزياء نسائية وعائلية يضم العبايات والأحذية وملابس الأطفال والحقائب والإكسسوارات ويخدم الرحيبة ومناطق القلمون في سوريا.","hasOfferCatalog":{"@type":"OfferCatalog","name":"أقسام لمسة خليجية","itemListElement":[{"@type":"OfferCatalog","name":"العبايات"},{"@type":"OfferCatalog","name":"الأحذية"},{"@type":"OfferCatalog","name":"ملابس الأطفال"},{"@type":"OfferCatalog","name":"الحقائب"},{"@type":"OfferCatalog","name":"الإكسسوارات"}]},"currenciesAccepted":"USD","areaServed":["الرحيبة","القطيفة","جيرود","معضمية القلمون"]}
-function setLamsaBudget(min,max){
- const minInput=document.getElementById('minProductPrice');const maxInput=document.getElementById('maxProductPrice');
- if(minInput)minInput.value=min>0?String(min):'';if(maxInput)maxInput.value=max>0?String(max):'';
- favoritesOnly=false;recentOnly=false;productLimit=24;
- document.getElementById('favoritesToggle')?.classList.remove('active');document.getElementById('recentToggle')?.classList.remove('active');
- const all=document.querySelector('.departments [data-dept="الكل"]');if(all)all.click();else render('الكل');
- document.getElementById('collection')?.scrollIntoView({behavior:'smooth',block:'start'});
- toast(min===0&&max===0?'عم نعرض كل المنتجات':max===0?'عم نعرض المنتجات من '+min+' دولار وأكثر':'عم نعرض المنتجات بين '+min+' و'+max+' دولار');
-}
-</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"لمسة خليجية","url":"https://lamsa-khaleejia.pages.dev/","description":"متجر أزياء نسائية وعائلية يضم العبايات والأحذية وملابس الأطفال والحقائب والإكسسوارات ويخدم الرحيبة ومناطق القلمون في سوريا.","hasOfferCatalog":{"@type":"OfferCatalog","name":"أقسام لمسة خليجية","itemListElement":[{"@type":"OfferCatalog","name":"العبايات"},{"@type":"OfferCatalog","name":"الأحذية"},{"@type":"OfferCatalog","name":"ملابس الأطفال"},{"@type":"OfferCatalog","name":"الحقائب"},{"@type":"OfferCatalog","name":"الإكسسوارات"}]},"currenciesAccepted":"USD","areaServed":["الرحيبة","القطيفة","جيرود","معضمية القلمون"]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"لمسة خليجية","url":"https://lamsa-khaleejia.pages.dev/","inLanguage":"ar"}</script>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onload="window.dispatchEvent(new Event('supabase-ready'))"></script>
 <style>
@@ -1023,5 +1013,14 @@ const accountButton=document.getElementById('accountNavBtn');
 if(accountButton)accountButton.addEventListener('click',function(ev){ev.preventDefault();openAccount();});
 
 render();
+function setLamsaBudget(min,max){
+ const minInput=document.getElementById('minProductPrice');const maxInput=document.getElementById('maxProductPrice');
+ if(minInput)minInput.value=min>0?String(min):'';if(maxInput)maxInput.value=max>0?String(max):'';
+ favoritesOnly=false;recentOnly=false;productLimit=24;
+ document.getElementById('favoritesToggle')?.classList.remove('active');document.getElementById('recentToggle')?.classList.remove('active');
+ const all=document.querySelector('.departments [data-dept="الكل"]');if(all)all.click();else render('الكل');
+ document.getElementById('collection')?.scrollIntoView({behavior:'smooth',block:'start'});
+ toast(min===0&&max===0?'عم نعرض كل المنتجات':max===0?'عم نعرض المنتجات من '+min+' دولار وأكثر':'عم نعرض المنتجات بين '+min+' و'+max+' دولار');
+}
 </script>
 </body></html>
