@@ -14,7 +14,7 @@
 <title>عبايات وكلاشات خليجية ومكياج وملابس أطفال في الرحيبة والقلمون | لمسة خليجية</title>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"لمسة خليجية","url":"https://lamsa-khaleejia.pages.dev/","description":"متجر أزياء نسائية وعائلية يضم العبايات والأحذية وملابس الأطفال والحقائب والإكسسوارات ويخدم الرحيبة ومناطق القلمون في سوريا.","hasOfferCatalog":{"@type":"OfferCatalog","name":"أقسام لمسة خليجية","itemListElement":[{"@type":"OfferCatalog","name":"العبايات"},{"@type":"OfferCatalog","name":"الأحذية"},{"@type":"OfferCatalog","name":"ملابس الأطفال"},{"@type":"OfferCatalog","name":"الحقائب"},{"@type":"OfferCatalog","name":"الإكسسوارات"}]},"currenciesAccepted":"USD","areaServed":["الرحيبة","القطيفة","جيرود","معضمية القلمون"]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"لمسة خليجية","url":"https://lamsa-khaleejia.pages.dev/","inLanguage":"ar"}</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onload="window.dispatchEvent(new Event('supabase-ready'))"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
 :root{--green:#173d32;--green2:#285747;--gold:#c6a66a;--cream:#f8f5ee;--ink:#242923;--muted:#77796f;--white:#fff;--line:#e9e3d7}
@@ -186,7 +186,7 @@ function mergeSupplierProducts(list,save=true){
  const map=new Map(items.map(p=>[String(p.id),p]));
  for(const p of (Array.isArray(list)?list:[])){if(p&&p.id&&p.name&&p.img)map.set(String(p.id),p);}
  items=[...map.values()];
- if(save){try{const cached=items.filter(p=>['مكياج','حقائب','عناية بالبشرة','عطور'].includes(p.department));localStorage.setItem(SUPPLIER_CATALOG_CACHE_KEY,JSON.stringify(cached));}catch(e){console.warn('Supplier cache save failed',e);}}
+ if(save){try{localStorage.setItem(SUPPLIER_CATALOG_CACHE_KEY,JSON.stringify(items));}catch(e){console.warn('Supplier cache save failed',e);}}
 }
 function restoreSupplierProducts(){
  try{const cached=JSON.parse(localStorage.getItem(SUPPLIER_CATALOG_CACHE_KEY)||'[]');if(Array.isArray(cached)&&cached.length)mergeSupplierProducts(cached,false);}catch(e){console.warn('Supplier cache read failed',e);}
@@ -252,7 +252,8 @@ function openModal(id){document.getElementById(id).classList.add('show')}functio
 
 const SUPABASE_URL='https://zonohlmodisspqnefdrr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_cMqIopDCHaeWrjysX8V2YQ_x37SUfpB';
-const sb=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY) : null;
+let sb=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY) : null;
+function initializeSupabaseClient(){if(!sb&&window.supabase?.createClient){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);loadStoreProducts();initCustomerAuth();}}
 
 let customerSession=null;
 function isAdminUser(user){return !!user&&user.email?.toLowerCase()==='ybaaleh@gmail.com'&&user.app_metadata?.role==='admin';}
@@ -319,7 +320,7 @@ loadStoreProducts();
 setTimeout(()=>hydrateSupplierImages(),500);
 loadOnlineSupplierCatalogs();
 updateCartCount();
-initCustomerAuth();
+if(sb){initCustomerAuth();}else{window.addEventListener('supabase-ready',initializeSupabaseClient,{once:true});}
 renderMakeupSupplierDirectory();
 const accountButton=document.getElementById('accountNavBtn');
 if(accountButton)accountButton.addEventListener('click',function(ev){ev.preventDefault();openAccount();});
