@@ -148,7 +148,7 @@ function importAlMaharaHtml(html,department='مكياج'){
   if(!img||img.startsWith('data:')||/logo|icon|placeholder/i.test(img))continue;
   const cardText=cleanSupplierText(card.textContent);
   const matches=[...cardText.matchAll(/AED\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)/gi)];
-  const retailAed=matches.length?Number(matches[matches.length-1][1].replace(/,/g,'')):0;
+  const retailAed=matches.length?Number(matches[0][1].replace(/,/g,'')):0;
   let imageUrl='';try{imageUrl=new URL(img,'https://amamtrading.com').href;}catch(e){continue;}
   const slug=href.split('/').filter(Boolean).pop().toLowerCase();
   seen.add(href);
