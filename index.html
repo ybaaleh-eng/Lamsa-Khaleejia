@@ -768,11 +768,46 @@ const orderItems=cart.map(x=>{
  return {product_id:x.id,product_name:x.name,product_code:x.id,supplier_name:x.supplier_name||'غير محدد',supplier_catalog:x.supplier_catalog||'',supplier_price_aed:Number(x.supplier_price_aed)||0,supplier_price_usd:Number(x.supplier_price_usd)||0,supplier_currency:x.supplier_currency||'',size:x.size||'غير محدد',color:x.color||'غير محدد',quantity:qty,unit_price:unitPrice,line_total:Math.round(unitPrice*qty*100)/100,price_confirmed:unitPrice>0};
 });
 const total=Math.round(orderItems.reduce((sum,x)=>sum+(x.unit_price>0?x.line_total:0),0)*100)/100;
+// فتح نافذة واتساب مسبقاً حتى لا يمنعها المتصفح بعد انتهاء حفظ الطلب.
+let whatsappWindow=null;
+try{whatsappWindow=window.open('about:blank','_blank');}catch(e){}
 const {data,error}=await sb.rpc('submit_store_order_for_user',{p_customer_name:customer,p_customer_phone:phone,p_customer_address:address,p_customer_notes:notes,p_items:orderItems,p_total:total});
-if(error){console.error('submit_store_order:',error);toast('ما قدرنا نسجل الطلب: '+error.message);return;}
+if(error){if(whatsappWindow)whatsappWindow.close();console.error('submit_store_order:',error);toast('ما قدرنا نسجل الطلب: '+error.message);return;}
+const orderId=typeof data==='string'?data:(data?.id||data?.order_id||data?.[0]?.id||'');
+if(!orderId){if(whatsappWindow)whatsappWindow.close();toast('تم إرسال الطلب لكن لم يصلنا رقم الطلب. تواصلي مع الدعم قبل إعادة المحاولة.');return;}
+const orderRef=String(orderId).slice(0,8).toUpperCase();
+const whatsappLines=orderItems.map((item,index)=>{
+ const price=Number(item.unit_price)>0?' — '+Number(item.unit_price).toFixed(2)+' USD للقطعة':' — السعر قيد التأكيد';
+ const options=' (المقاس: '+(item.size||'غير محدد')+'، اللون: '+(item.color||'غير محدد')+')';
+ return (index+1)+') '+item.product_name+options+' × '+item.quantity+price;
+});
+const whatsappMessage=[
+'🛍️ طلب جديد من متجر لمسة خليجية',
+'رقم الطلب: #'+orderRef,
+'',
+'👤 اسم الزبون: '+customer,
+'📞 الهاتف: '+phone,
+'📍 المنطقة والعنوان: '+address,
+'',
+'🧾 المنتجات المطلوبة:',
+...whatsappLines,
+'',
+'💵 مجموع المنتجات المسعّرة: '+total.toFixed(2)+' USD',
+orderItems.some(item=>!(Number(item.unit_price)>0))?'⚠️ يوجد منتجات بانتظار تأكيد السعر.':'',
+notes?'📝 ملاحظات: '+notes:'',
+'حالة الطلب: جديد'
+].filter(Boolean).join('\n');
+const whatsappUrl='https://wa.me/'+SUPPORT_WHATSAPP+'?text='+encodeURIComponent(whatsappMessage);
+if(whatsappWindow){whatsappWindow.location.href=whatsappUrl;}
 cart=[];saveCart();updateCartCount();
 ['customer','phone','address','notes','deliveryArea'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-closeModal('checkoutModal');const orderId=typeof data==='string'?data:(data?.id||data?.order_id||data?.[0]?.id||'');if(orderId){document.getElementById('trackOrderId').value=orderId;document.getElementById('trackPhone').value=phone;document.getElementById('trackingResult').style.display='block';document.getElementById('trackingResult').innerHTML='<b>تم تسجيل طلبك بنجاح</b><br>رقم طلبك: <b dir="ltr">'+escapeHtml(orderId)+'</b><br>احتفظي فيه لمتابعة الحالة.';document.getElementById('track').scrollIntoView({behavior:'smooth'});toast('تم تسجيل طلبك — احتفظي برقم الطلب لمتابعته');}else{toast('وصل طلبك بنجاح! رح نتواصل معك لتأكيد التفاصيل');}
+closeModal('checkoutModal');
+document.getElementById('trackOrderId').value=orderId;
+document.getElementById('trackPhone').value=phone;
+document.getElementById('trackingResult').style.display='block';
+document.getElementById('trackingResult').innerHTML='<b>تم تسجيل طلبك بنجاح</b><br>رقم طلبك: <b dir="ltr">'+escapeHtml(orderRef)+'</b><br>احتفظي فيه لمتابعة الحالة.'+(!whatsappWindow?' <br><a class="primary" style="display:inline-block;margin-top:10px;text-decoration:none" target="_blank" rel="noopener" href="'+escapeHtml(whatsappUrl)+'">إرسال تفاصيل الطلب إلى واتساب</a>':'');
+document.getElementById('track').scrollIntoView({behavior:'smooth'});
+toast('تم حفظ الطلب وتجهيز رسالة واتساب — احتفظي برقم الطلب لمتابعته');
 }
 function openModal(id){document.getElementById(id).classList.add('show')}function closeModal(id){document.getElementById(id).classList.remove('show')}function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2400)}
 
