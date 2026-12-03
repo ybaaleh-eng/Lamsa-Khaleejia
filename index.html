@@ -176,7 +176,7 @@ function importCellularGeeksPhones(html){
   const name=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title],[class*=model]')?.textContent||raw).slice(0,180);
   let image='';try{image=new URL(img,'https://cellulargeeks.ae').href;}catch(e){continue;}
   seen.add(href);
-  out.push({id:'CG-MOB-'+href.split('/').filter(Boolean).pop().replace(/[^a-z0-9-]/gi,''),name,cat:/iphone/i.test(name)?'Apple iPhone':/galaxy/i.test(name)?'Samsung Galaxy':/pixel/i.test(name)?'Google Pixel':'Motorola',department:'موبايلات',price:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:'موديل هاتف ضمن كتالوج CellularGeeks في ديرة، دبي. الأسعار والذاكرة واللون والدرجة (جديد أو مستعمل) والمخزون تُطلب مباشرة من المورد قبل اعتماد الطلب.',img:image,supplier_name:'CellularGeeks – ديرة دبي',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'});
+  out.push({id:'CG-MOB-'+href.split('/').filter(Boolean).pop().replace(/[^a-z0-9-]/gi,''),name,cat:'هواتف ذكية',department:'موبايلات',price:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:'موديل هاتف ضمن كتالوج CellularGeeks في ديرة، دبي. الأسعار والذاكرة واللون والدرجة (جديد أو مستعمل) والمخزون تُطلب مباشرة من المورد قبل اعتماد الطلب.',img:image,supplier_name:'CellularGeeks – ديرة دبي',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'});
  }
  return out;
 }
