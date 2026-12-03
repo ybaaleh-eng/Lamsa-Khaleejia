@@ -54,7 +54,7 @@
 <div id="adminDashboard" style="display:none"><p class="details" id="adminWelcome"></p><h3>إضافة / تعديل منتج</h3><input id="editProductId" type="hidden"><div class="adminGrid">
 <div><label>اسم المنتج</label><input id="aName" placeholder="اسم المنتج الفعلي"></div>
 <div><label>التصنيف</label><select id="aCategory"><option>يومية</option><option>فخمة</option><option>مطرزة</option><option>مناسبات</option><option>كلاشات خليجية</option><option>أحذية نسائية</option><option>مكياج</option><option>ملابس أطفال</option><option>حقائب</option><option>موبايلات</option><option>عطور</option><option>عناية بالبشرة</option><option>إكسسوارات</option></select></div>
-<div><label>المورد المرتبط بالمنتج</label><select id="aSupplier"><option value="">غير محدد</option><option>Rizqé</option><option>BY ZMR</option><option>Al Nahham General Trading</option><option>Shafat Trading Co. – Honey Kids</option><option>Marhaba Fashion</option><option>Marwan Fashion</option><option>AMAM Trading</option><option>Dubai Beauty Wholesale</option><option>ALBUQAI Cosmetics</option><option>ATON STORE</option><option>CellTel Middle East</option><option>Incom Telecome</option><option>Edge Tel Trading FZCO</option><option>D.D. Trading FZE</option><option>TrueCell Electronics Trading</option><option>Sahara FZCO</option><option>Romex Telecom FZCO</option><option>Cellon Mobile Trading</option><option>Zain Al Rehan Trading LLC</option></select></div>
+<div><label>المورد المرتبط بالمنتج</label><select id="aSupplier"><option value="">غير محدد</option><option>Rizqé</option><option>BY ZMR</option><option>Al Nahham General Trading</option><option>Shafat Trading Co. – Honey Kids</option><option>Marhaba Fashion</option><option>Marwan Fashion</option><option>AMAM Trading</option><option>Dubai Beauty Wholesale</option><option>ALBUQAI Cosmetics</option><option>ATON STORE</option><option>CellTel Middle East</option><option>Incom Telecome</option><option>Edge Tel Trading FZCO</option><option>D.D. Trading FZE</option><option>TrueCell Electronics Trading</option><option>Sahara FZCO</option><option>Romex Telecom FZCO</option><option>Lattafa – الشارقة</option><option>Khadlaj Perfumes – الشارقة</option><option>Ahmed Al Maghribi – عجمان</option><option>Rasasi – دبي</option><option>Cellon Mobile Trading</option><option>Zain Al Rehan Trading LLC</option></select></div>
 <div><label>رابط كتالوج المورد</label><input id="aSupplierCatalog" type="url" placeholder="https://..."></div>
 <div><label>سعر البيع بالدولار الأمريكي (USD)</label><input id="aPrice" type="number" min="0" step="0.01" placeholder="مثال: 29.99"></div>
 <div><label>المخزون المؤكد فعلياً</label><input id="aStock" type="number" min="0" step="1" value="0"></div>
@@ -668,6 +668,11 @@ async function loadOnlineSupplierCatalogs(){
  ]);
  // Continue with the remaining supplier feeds without holding the storefront hostage.
  const later=[
+  ['lattafaPerfumes',()=>fetchWooPages('https://lattafa.com/wp-json/wc/store/v1/products?per_page=100',3),x=>importBeautyCatalog(x,'Lattafa – الشارقة','https://lattafa.com','LAT').filter(p=>p.department==='عطور')],
+  ['khadlajPerfumes',()=>fetchSupplierJson('https://khadlaj-perfumes.com/products.json?limit=250'),x=>importBeautyCatalog(x,'Khadlaj Perfumes – الشارقة','https://khadlaj-perfumes.com','KHD').filter(p=>p.department==='عطور')],
+  ['ahmedMaghribiPerfumes',()=>fetchSupplierJson('https://ae.ahmedalmaghribi.com/products.json?limit=250'),x=>importBeautyCatalog(x,'Ahmed Al Maghribi – عجمان','https://ae.ahmedalmaghribi.com','AAM').filter(p=>p.department==='عطور')],
+  ['rasasiPerfumes',()=>fetchSupplierJson('https://rasasistore.com/products.json?limit=250'),x=>importBeautyCatalog(x,'Rasasi – دبي','https://rasasistore.com','RAS').filter(p=>p.department==='عطور')],
+
   ['qualityAbaya',()=>fetchWooPages('https://qualityabaya.com/wp-json/wc/store/v1/products?per_page=100',2),importQualityAbaya],
   ['marhabaKids',()=>fetchMarhabaKidsCatalog(),x=>x],
   ['marwanKids',()=>fetchMarwanKidsCatalog(),x=>x],
