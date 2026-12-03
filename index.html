@@ -359,7 +359,7 @@ function supplierCloudRow(p){
  if(!p||!p.id||!p.name||!image.startsWith('http'))return null;
  return {id:String(p.id),name:String(p.name).slice(0,240),department:String(p.department||'عبايات'),category:String(p.cat||p.category||'أخرى'),price:Number(p.price)||0,description:String(p.desc||p.description||''),image_url:image,supplier_name:String(p.supplier_name||''),supplier_catalog:String(p.supplier_catalog||''),price_type:String(p.price_type||'published_retail_price'),updated_at:new Date().toISOString()};
 }
-async async function loadCentralSupplierCatalog(){
+async function loadCentralSupplierCatalog(){
  if(!sb)return;
  window.centralSupplierCatalogLoading=true;
  try{
@@ -370,7 +370,7 @@ async async function loadCentralSupplierCatalog(){
  }catch(e){console.warn('Central supplier catalogue not ready:',e.message);}
  finally{window.centralSupplierCatalogLoading=false;render(currentProductFilter||'الكل');}
 }
-async async function startSupplierCatalogLoading(){
+async function startSupplierCatalogLoading(){
  await loadCentralSupplierCatalog();
  loadMobileDepartmentCatalog();
  if(!sb)return;
@@ -792,7 +792,7 @@ const products=(Array.isArray(o.items)?o.items:[]).map((x,i)=>'<div style="paddi
 return '<article class="orderCard"><h4>طلب #'+escapeHtml(id.slice(0,8)||'—')+' • '+escapeHtml(o.status||'new')+'</h4><div class="details" style="direction:ltr;text-align:right;overflow-wrap:anywhere">رقم التتبع الكامل: <b>'+escapeHtml(id||'—')+'</b></div><div class="orderMeta"><div><b>الاسم:</b> '+escapeHtml(o.customer_name||'—')+'</div><div><b>الهاتف:</b> '+escapeHtml(o.customer_phone||'—')+'</div><div><b>العنوان:</b> '+escapeHtml(o.customer_address||'—')+'</div><div><b>الإجمالي:</b> $'+escapeHtml(o.total||0)+'</div><div><b>التاريخ:</b> '+escapeHtml(o.created_at||'')+'</div><div><b>ملاحظات:</b> '+escapeHtml(o.customer_notes||'—')+'</div></div><div class="orderItems"><b>تفاصيل المنتجات والموردين:</b>'+(products||'<div>لا توجد تفاصيل منتجات.</div>')+'</div><label>حالة الطلب</label><select onchange="setStoreOrderStatus(\''+id+'\',this.value)"><option value="new" '+(o.status==='new'?'selected':'')+'>جديد</option><option value="processing" '+(o.status==='processing'?'selected':'')+'>قيد المتابعة</option><option value="completed" '+(o.status==='completed'?'selected':'')+'>مكتمل</option><option value="cancelled" '+(o.status==='cancelled'?'selected':'')+'>ملغي</option></select></article>';
 }).join('');
 }
-async async function setStoreOrderItemPrice(orderId,itemIndex){
+async function setStoreOrderItemPrice(orderId,itemIndex){
  const input=document.getElementById('order-price-'+orderId+'-'+itemIndex);
  const price=Number(input?.value);
  if(!Number.isFinite(price)||price<=0){toast('اكتبي سعراً صحيحاً بالدولار');return;}
