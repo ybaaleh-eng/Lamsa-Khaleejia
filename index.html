@@ -241,6 +241,31 @@ function importNavasMobilesHtml(html){
  }
  return out;
 }
+async function fetchMarhabaKidsCatalog(){
+ const pages=await Promise.all([
+  fetchSupplierHtml('https://marhabafashion.com/get-products/girl?preFilter=kids'),
+  fetchSupplierHtml('https://marhabafashion.com/get-products/boy?preFilter=kids')
+ ]);
+ return [...importMarhabaKidsHtml(pages[0],'بناتي'),...importMarhabaKidsHtml(pages[1],'ولادي')];
+}
+function importMarhabaKidsHtml(html,gender){
+ if(!html)return [];
+ const doc=document.createElement('div');doc.innerHTML=html;
+ const out=[];const seen=new Set();
+ for(const a of doc.querySelectorAll('a[href*="/products-details/"]')){
+  let url='';try{url=new URL(a.getAttribute('href'),'https://marhabafashion.com').href;}catch(e){continue;}
+  if(seen.has(url))continue;seen.add(url);
+  const card=a.closest('article,li,[class*="product"],[class*="Product"],[class*="card"]')||a.parentElement;
+  const img=a.querySelector('img')||card?.querySelector('img');
+  const image=img?.getAttribute('src')||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
+  const name=cleanSupplierText(a.textContent||img?.getAttribute('alt')||card?.querySelector('h2,h3,h4')?.textContent||'');
+  if(!name||!/^https?:\/\//i.test(image))continue;
+  const detail=cleanSupplierText(card?.textContent||'');
+  const sizes=[...new Set((detail.match(/(?:0m-\d+m|\d{1,2}(?:-\d{1,2})?Y)/gi)||[]))];
+  out.push({id:'MH-'+url.split('/').filter(Boolean).pop(),name:name.slice(0,180),cat:'ملابس أطفال',department:'ملابس أطفال',price:0,desc:'تشكيلة '+gender+' من مورد ملابس أطفال في دبي. المقاسات والتوفر وسعر الجملة/البيع النهائي قيد التأكيد من المورد قبل تثبيت الطلب.',img:image,supplier_name:'Marhaba Fashion – دبي',supplier_catalog:url,sizes,colors:[],image_illustrative:false,price_type:'wholesale_quote_required'});
+ }
+ return out;
+}
 function importTradeDubai(data){
  const list=Array.isArray(data)?data:(data?.products||[]);return list.map(p=>{const department=tradeDepartment(p);const raw=p.prices||{};const amount=Number(raw.price||0)/Math.pow(10,Number(raw.currency_minor_unit??2));const currency=String(raw.currency_code||'AED').toUpperCase();const costUsd=currency==='AED'?amount/3.6725:currency==='USD'?amount:0;const selling=costUsd>0?Math.round(costUsd*1.5*100)/100:0;return {id:'TD-'+p.id,name:cleanSupplierText(p.name),cat:(p.categories||[])[0]?.name||'تشكيلة مختارة',department,price:selling,supplier_price_aed:currency==='AED'?amount:0,supplier_price_usd:currency==='USD'?amount:0,supplier_currency:currency,desc:cleanSupplierText(p.description||p.short_description||'منتج من كتالوج TradeDubai التجاري. السعر والتوفر النهائيان يؤكدان قبل اعتماد الطلب.'),img:supplierProductImage(p),supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.permalink||'https://tradedubai.ae/product-category/apparel-accessories/',sizes:[],colors:[],image_illustrative:false};}).filter(p=>p.department&&p.name&&p.img);
 }
@@ -428,6 +453,7 @@ async function loadOnlineSupplierCatalogs(){
  // Continue with the remaining supplier feeds without holding the storefront hostage.
  const later=[
   ['qualityAbaya',()=>fetchWooPages('https://qualityabaya.com/wp-json/wc/store/v1/products?per_page=100',2),importQualityAbaya],
+  ['marhabaKids',()=>fetchMarhabaKidsCatalog(),x=>x],
   ['rizqe',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.rizqe),importRizqe],
   ['byzmr',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.byzmr),importByZmr],
   ['tradeDubai',()=>fetchWooPages(ONLINE_SUPPLIER_SOURCES.tradeDubai,3),importTradeDubai],
