@@ -129,7 +129,7 @@ function importAlMaharaHtml(html,department='مكياج'){
  if(!html)return [];
  const doc=document.createElement('div');doc.innerHTML=html;
  const out=[];const seen=new Set();
- const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\/products\//i.test(a.getAttribute('href')||''));
+ const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\/product\//i.test(a.getAttribute('href')||''));
  for(const link of links){
   let href='';try{href=new URL(link.getAttribute('href'),'https://amamtrading.com').href;}catch(e){continue;}
   if(seen.has(href))continue;
