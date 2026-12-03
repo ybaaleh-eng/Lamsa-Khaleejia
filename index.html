@@ -146,6 +146,20 @@ function importFittoMobileAccessories(html){
  }
  return out;
 }
+function importFittoMobileJson(data){
+ const list=Array.isArray(data?.products)?data.products:(Array.isArray(data)?data:[]);
+ return list.map(p=>{
+  const name=cleanSupplierText(p.title||p.name||'').slice(0,190);
+  const tags=[...(Array.isArray(p.tags)?p.tags:[]),p.product_type||''].join(' ');
+  const text=(name+' '+tags).toLowerCase();
+  const cat=/watch band|apple watch/i.test(text)?'أساور ساعات ذكية':/screen protector|tempered glass|privacy glass/i.test(text)?'حماية الشاشة':/case|cover|tablet case/i.test(text)?'كفرات وأغطية':/charger|cable|usb/i.test(text)?'شواحن وكابلات':/earphone|earbud|headphone|speaker/i.test(text)?'سماعات وصوت':/power bank|battery/i.test(text)?'باور بانك وبطاريات':/holder|stand/i.test(text)?'حوامل الموبايل':/hub|adapter|memory card|computer/i.test(text)?'ملحقات تقنية':'إكسسوارات الموبايل';
+  const img=p.images?.[0]?.src||p.images?.[0]||'';
+  const aed=Number(p.variants?.[0]?.price||0);
+  const handle=p.handle||String(p.id||'');
+  if(!name||!img||!handle)return null;
+  return {id:'FITTO-'+(p.id||handle),name,cat,department:'موبايلات',price:aed?Math.round((aed/3.6725)*1.35*100)/100:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:'إكسسوار من كتالوج FITTO / Concept Bath Trading في دبي. أسعار الجملة تبدأ عادة من عبوات 12 قطعة؛ يؤكد التوافق والتوفر والسعر النهائي قبل تثبيت الطلب.',img,supplier_name:'FITTO – Concept Bath Trading – دبي',supplier_catalog:'https://mobileaccessoriesdubai.com/products/'+handle,sizes:[],colors:[],image_illustrative:false,price_type:aed?'published_supplier_price_with_store_margin':'wholesale_quote_required'};
+ }).filter(Boolean);
+}
 function importCellularGeeksPhones(html){
  if(!html)return [];
  const doc=document.createElement('div');doc.innerHTML=html;
@@ -168,16 +182,33 @@ function importCellularGeeksPhones(html){
 }
 async function loadMobileDepartmentCatalog(){
  if(window.mobileDepartmentImportStarted)return;window.mobileDepartmentImportStarted=true;
- const publish=list=>{if(list.length){mergeSupplierProducts(list,true);render(currentProductFilter||'الكل');}};
+ const status={accessories:0,phones:0,finished:false};window.mobileDepartmentImportStatus=status;
+ const publish=(list,type)=>{if(!list.length)return;mergeSupplierProducts(list,true);if(type==='accessories')status.accessories+=list.length;else status.phones+=list.length;render(currentProductFilter||'الكل');};
  try{
-  const pages=await Promise.all([1,2,3,4].map(n=>fetchSupplierHtml('https://mobileaccessoriesdubai.com/c/mobile?page='+n)));
-  const accessories=pages.flatMap(importFittoMobileAccessories);publish(accessories);
-  const phonesHtml=await fetchSupplierHtml('https://cellulargeeks.ae/');
-  const phones=importCellularGeeksPhones(phonesHtml);publish(phones);
-  window.mobileDepartmentImportStatus={accessories:accessories.length,phones:phones.length,finished:true};
+  // FITTO lists 873 products over 37 pages; load in small batches and show each batch immediately.
+  for(let start=1;start<=37;start+=5){
+   const pageNos=Array.from({length:Math.min(5,38-start)},(_,i)=>start+i);
+   const pages=await Promise.all(pageNos.map(n=>fetchSupplierHtml('https://mobileaccessoriesdubai.com/c/mobile?page='+n)));
+   const products=pages.flatMap(importFittoMobileAccessories);
+   publish(products,'accessories');
+   status.lastPage=pageNos[pageNos.length-1];
+   if(start===1&&!products.length){
+    const json=await fetchSupplierJson('https://mobileaccessoriesdubai.com/products.json?limit=250');
+    const jsonProducts=importFittoMobileJson(json);
+    publish(jsonProducts,'accessories');
+   }
+  }
+  // Phone devices are loaded for every visitor, not only the admin catalogue importer.
+  const phoneSources=await Promise.all([
+   fetchSupplierHtml('https://www.navas.ae/shop/mobile-phones-tablets'),
+   fetchSupplierHtml('https://cellulargeeks.ae/')
+  ]);
+  publish(importNavasMobilesHtml(phoneSources[0]),'phones');
+  publish(importCellularGeeksPhones(phoneSources[1]),'phones');
+  status.finished=true;
   if(isAdminUser(customerSession?.user))await syncSupplierCatalogToCloud();
-  console.info('Mobile department catalogue:',window.mobileDepartmentImportStatus);
- }catch(e){window.mobileDepartmentImportStatus={error:String(e)};console.warn('Mobile department import failed',e);}
+  console.info('Mobile department catalogue:',status);
+ }catch(e){status.finished=true;status.error=String(e);console.warn('Mobile department import failed',e);}
 }
 function importNavasMobilesHtml(html){
  if(!html)return [];
@@ -411,7 +442,8 @@ async function loadOnlineSupplierCatalogs(){
  if(isAdminUser(customerSession?.user))await syncSupplierCatalogToCloud();
  console.info('Supplier catalogue sync',status);
 }
-let productLimit=24,currentProductFilter='الكل',favoritesOnly=false;let favoriteIds=[];try{favoriteIds=JSON.parse(localStorage.getItem('lamsa_favorites')||'[]');if(!Array.isArray(favoriteIds))favoriteIds=[];}catch(e){favoriteIds=[];}function saveFavorites(){try{localStorage.setItem('lamsa_favorites',JSON.stringify(favoriteIds));}catch(e){}}function toggleFavorite(id){const key=String(id);favoriteIds=favoriteIds.includes(key)?favoriteIds.filter(x=>x!==key):[...favoriteIds,key];saveFavorites();render(currentProductFilter);}function toggleFavoritesView(){favoritesOnly=!favoritesOnly;const b=document.getElementById('favoritesToggle');if(b)b.classList.toggle('active',favoritesOnly);productLimit=24;render(currentProductFilter);}function loadMoreProducts(){productLimit+=24;render(currentProductFilter);}function render(cat='الكل'){currentProductFilter=cat;const root=document.getElementById('products');if(!root)return;const term=(document.getElementById('productSearch')?.value||'').trim().toLowerCase();const min=Number(document.getElementById('minProductPrice')?.value||0);const maxRaw=document.getElementById('maxProductPrice')?.value;const max=maxRaw===''||maxRaw==null?Infinity:Number(maxRaw);const visible=items.filter(p=>(p.department||'عبايات')===activeDepartment&&(activeDepartment!=='عبايات'||cat==='الكل'||p.cat===cat)&&(!term||(String(p.name||'')+' '+String(p.cat||'')+' '+String(p.supplier_name||'')).toLowerCase().includes(term))&&(!favoritesOnly||favoriteIds.includes(String(p.id)))&&(Number(p.price)>0?Number(p.price)>=min&&Number(p.price)<=max:min===0&&max===Infinity));const styles=document.getElementById('abayaStyles');if(styles)styles.style.display=activeDepartment==='عبايات'?'flex':'none';const shown=visible.slice(0,productLimit);root.innerHTML=visible.length?shown.map(p=>`<article class="product" data-product-id="${escapeHtml(p.id)}"><div class="photo"><button class="favoriteBtn \${favoriteIds.includes(String(p.id))?'saved':''}" aria-label="إضافة للمفضلة" title="إضافة للمفضلة" onclick="event.stopPropagation();toggleFavorite('\${escapeHtml(p.id)}')">\${favoriteIds.includes(String(p.id))?'♥':'♡'}</button><img src="\${escapeHtml(proxiedImage(p.img))}" data-original="${escapeHtml(p.img||'')}" data-fallback="${escapeHtml(productFallback(p.department))}" data-stage="0" alt="${escapeHtml(p.name)}" loading="lazy" onerror="recoverProductImage(this)"><span class="tag">${escapeHtml(p.cat)}</span>${p.image_illustrative?'<span class="photoNote">صورة توضيحية</span>':''}</div><div class="pinfo"><h3>${escapeHtml(p.name)}</h3><div class="sub">${escapeHtml(p.cat||'مختار بعناية')}</div><div class="price">${Number(p.price)>0?Number(p.price).toFixed(2)+' <small>USD</small>' :'السعر قيد التأكيد'}</div><button onclick="productAction('${escapeHtml(p.id)}')">عرض المنتج</button></div></article>`).join(''):`<div class="emptyDept"><div class="emptyIcon">${activeDepartment==='كلاشات خليجية'?'🩴':activeDepartment==='أحذية نسائية'?'👠':activeDepartment==='مكياج'?'💄':activeDepartment==='ملابس أطفال'?'🧸':activeDepartment==='حقائب'?'👜':activeDepartment==='عطور'?'🌸':activeDepartment==='عناية بالبشرة'?'🧴':'✨'}</div><h3>قسم ${activeDepartment} قيد التجهيز</h3><p>عم نختار موديلات وموردين مناسبين، ورح نضيف المنتجات بعد التأكد من الصور والأسعار والتوفر.</p><a class="primary" href="https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent('مرحباً، مهتمة بقسم '+activeDepartment+' في متجر لمسة خليجية. خبروني أول ما تتوفر المنتجات.') }" target="_blank" rel="noopener">خبروني عند توفر المنتجات على واتساب</a></div>`;let more=document.getElementById('loadMoreProducts');if(!more){more=document.createElement('div');more.id='loadMoreProducts';more.style.cssText='text-align:center;margin:24px 0';root.insertAdjacentElement('afterend',more);}more.innerHTML=visible.length>shown.length?'<button class="primary" onclick="loadMoreProducts()">عرض المزيد · '+(visible.length-shown.length)+' منتج إضافي</button>':(visible.length>24?'<p class="sub">عرضنا كل المنتجات المتاحة بهذا القسم</p>':'');}
+let productLimit=24,currentProductFilter='الكل',favoritesOnly=false;let favoriteIds=[];try{favoriteIds=JSON.parse(localStorage.getItem('lamsa_favorites')||'[]');if(!Array.isArray(favoriteIds))favoriteIds=[];}catch(e){favoriteIds=[];}function saveFavorites(){try{localStorage.setItem('lamsa_favorites',JSON.stringify(favoriteIds));}catch(e){}}function toggleFavorite(id){const key=String(id);favoriteIds=favoriteIds.includes(key)?favoriteIds.filter(x=>x!==key):[...favoriteIds,key];saveFavorites();render(currentProductFilter);}function toggleFavoritesView(){favoritesOnly=!favoritesOnly;const b=document.getElementById('favoritesToggle');if(b)b.classList.toggle('active',favoritesOnly);productLimit=24;render(currentProductFilter);}function loadMoreProducts(){productLimit+=24;render(currentProductFilter);}function setMobileCategory(cat){productLimit=24;render(cat||'الكل');}
+function render(cat='الكل'){currentProductFilter=cat;const root=document.getElementById('products');if(!root)return;const term=(document.getElementById('productSearch')?.value||'').trim().toLowerCase();const min=Number(document.getElementById('minProductPrice')?.value||0);const maxRaw=document.getElementById('maxProductPrice')?.value;const max=maxRaw===''||maxRaw==null?Infinity:Number(maxRaw);const visible=items.filter(p=>(p.department||'عبايات')===activeDepartment&&((activeDepartment==='عبايات'||activeDepartment==='موبايلات')?(cat==='الكل'||p.cat===cat):true)&&(!term||(String(p.name||'')+' '+String(p.cat||'')+' '+String(p.supplier_name||'')).toLowerCase().includes(term))&&(!favoritesOnly||favoriteIds.includes(String(p.id)))&&(Number(p.price)>0?Number(p.price)>=min&&Number(p.price)<=max:min===0&&max===Infinity));const styles=document.getElementById('abayaStyles');if(styles){if(activeDepartment==='عبايات'){styles.style.display='flex';styles.innerHTML='<button class="filter active" data-cat="الكل">كل العبايات</button><button class="filter" data-cat="يومية">يومية</button><button class="filter" data-cat="فخمة">فخمة</button><button class="filter" data-cat="مطرزة">مطرزة</button><button class="filter" data-cat="مناسبات">مناسبات</button>';}else if(activeDepartment==='موبايلات'){styles.style.display='flex';const cats=['الكل','هواتف ذكية','أجهزة لوحية','كفرات وأغطية','حماية الشاشة','شواحن وكابلات','سماعات وصوت','باور بانك وبطاريات','حوامل الموبايل','أساور ساعات ذكية','إكسسوارات الموبايل','ملحقات تقنية'];styles.innerHTML=cats.map(c=>'<button class="filter '+(cat===c?'active':'')+'" onclick="setMobileCategory(\''+c+'\')">'+c+'</button>').join('');}else{styles.style.display='none';}}const shown=visible.slice(0,productLimit);root.innerHTML=visible.length?shown.map(p=>`<article class="product" data-product-id="${escapeHtml(p.id)}"><div class="photo"><button class="favoriteBtn \${favoriteIds.includes(String(p.id))?'saved':''}" aria-label="إضافة للمفضلة" title="إضافة للمفضلة" onclick="event.stopPropagation();toggleFavorite('\${escapeHtml(p.id)}')">\${favoriteIds.includes(String(p.id))?'♥':'♡'}</button><img src="\${escapeHtml(proxiedImage(p.img))}" data-original="${escapeHtml(p.img||'')}" data-fallback="${escapeHtml(productFallback(p.department))}" data-stage="0" alt="${escapeHtml(p.name)}" loading="lazy" onerror="recoverProductImage(this)"><span class="tag">${escapeHtml(p.cat)}</span>${p.image_illustrative?'<span class="photoNote">صورة توضيحية</span>':''}</div><div class="pinfo"><h3>${escapeHtml(p.name)}</h3><div class="sub">${escapeHtml(p.cat||'مختار بعناية')}</div><div class="price">${Number(p.price)>0?Number(p.price).toFixed(2)+' <small>USD</small>' :'السعر قيد التأكيد'}</div><button onclick="productAction('${escapeHtml(p.id)}')">عرض المنتج</button></div></article>`).join(''):`<div class="emptyDept"><div class="emptyIcon">${activeDepartment==='كلاشات خليجية'?'🩴':activeDepartment==='أحذية نسائية'?'👠':activeDepartment==='مكياج'?'💄':activeDepartment==='ملابس أطفال'?'🧸':activeDepartment==='حقائب'?'👜':activeDepartment==='عطور'?'🌸':activeDepartment==='عناية بالبشرة'?'🧴':'✨'}</div><h3>قسم ${activeDepartment} قيد التجهيز</h3><p>عم نختار موديلات وموردين مناسبين، ورح نضيف المنتجات بعد التأكد من الصور والأسعار والتوفر.</p><a class="primary" href="https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent('مرحباً، مهتمة بقسم '+activeDepartment+' في متجر لمسة خليجية. خبروني أول ما تتوفر المنتجات.') }" target="_blank" rel="noopener">خبروني عند توفر المنتجات على واتساب</a></div>`;let more=document.getElementById('loadMoreProducts');if(!more){more=document.createElement('div');more.id='loadMoreProducts';more.style.cssText='text-align:center;margin:24px 0';root.insertAdjacentElement('afterend',more);}more.innerHTML=visible.length>shown.length?'<button class="primary" onclick="loadMoreProducts()">عرض المزيد · '+(visible.length-shown.length)+' منتج إضافي</button>':(visible.length>24?'<p class="sub">عرضنا كل المنتجات المتاحة بهذا القسم</p>':'');}
 document.querySelectorAll('.departments [data-dept]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.departments [data-dept]').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeDepartment=b.dataset.dept||'عبايات';productLimit=24;document.querySelectorAll('.filters [data-cat]').forEach(x=>x.classList.remove('active'));document.querySelector('.filters [data-cat="الكل"]')?.classList.add('active');render('الكل')}));
 document.querySelectorAll('.filters [data-cat]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filters [data-cat]').forEach(x=>x.classList.remove('active'));b.classList.add('active');productLimit=24;render(b.dataset.cat||'الكل')}));
 function productAction(id){choose(id);}
