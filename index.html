@@ -427,6 +427,54 @@ async function fetchTradeWomensShoesCatalog(){
  }
  return selected.map(p=>({...p,_forcedDepartment:'أحذية نسائية',categories:[...(p.categories||[]),{name:'Women Shoes'}]}));
 }
+async function fetchHadiWomenShoesCatalog(){
+ const collection='https://hadishop.ae/collections/ceyo-womens-anatomical-turkish-sandals';
+ const api=collection+'/products.json?limit=250';
+ const data=await fetchSupplierJson(api);
+ const list=Array.isArray(data?.products)?data.products:(Array.isArray(data)?data:[]);
+ if(list.length)return list;
+ // Fallback to the supplier's public collection page if Shopify's JSON endpoint is blocked.
+ return await fetchSupplierHtml(collection);
+}
+function importHadiWomenShoes(data){
+ const base='https://hadishop.ae';
+ const supplier='CEYO-HADI / Hadi Collection UAE – دبي';
+ const collection=base+'/collections/ceyo-womens-anatomical-turkish-sandals';
+ if(typeof data==='string'&&data){
+  const doc=document.createElement('div');doc.innerHTML=data;
+  const out=[];const seen=new Set();
+  for(const a of doc.querySelectorAll('a[href*="/products/"]')){
+   let href='';try{href=new URL(a.getAttribute('href'),base).href;}catch(e){continue;}
+   if(seen.has(href))continue;
+   let card=a.closest('li,[class*=product],[class*=grid__item],article')||a.parentElement;
+   for(let d=0;d<5&&card;d++){if(card.querySelector('img')&&cleanSupplierText(card.textContent).length>8)break;card=card.parentElement;}
+   if(!card)continue;
+   const title=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title]')?.textContent||a.textContent||a.getAttribute('title')||'').slice(0,180);
+   const im=card.querySelector('img');const src=im?.getAttribute('data-src')||im?.getAttribute('data-lazy-src')||im?.getAttribute('src')||im?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
+   if(!title||!src||!/CEYO|women|sandal|shoe|flora|palermo|perla|marina|bahama|padovo/i.test(title))continue;
+   let image='';try{image=new URL(src,base).href;}catch(e){continue;}
+   const prices=[...cleanSupplierText(card.textContent).matchAll(/(?:Sale price|AED\.?|د\.إ)\s*([0-9]+(?:\.[0-9]{1,2})?)/gi)].map(m=>Number(m[1])).filter(n=>n>0);
+   const aed=prices.length?prices[prices.length-1]:0;
+   const sizes=[...new Set([...card.querySelectorAll('option')].map(o=>cleanSupplierText(o.textContent)).filter(v=>/^3[5-9]$|^4[0-6]$/.test(v)))];
+   seen.add(href);
+   out.push({id:'HADI-'+href.split('/').filter(Boolean).pop(),name:title,cat:'صنادل نسائية تركية',department:'أحذية نسائية',price:aed?Math.round(aed/3.6725*100)/100:0,desc:'موديل نسائي من كتالوج CEYO-HADI في دبي. السعر المنشور بالموقع سعر تجزئة استرشادي محوّل إلى الدولار، ويجب تأكيد سعر الجملة والتوفر والمقاس قبل اعتماد الطلب.',img:image,supplier_name:supplier,supplier_catalog:href,sizes,colors:[],image_illustrative:false,price_type:aed?'published_retail_price':'wholesale_quote_required',retail_reference_aed:aed});
+  }
+  return out;
+ }
+ const products=Array.isArray(data?.products)?data.products:(Array.isArray(data)?data:[]);
+ return products.map(p=>{
+  const title=cleanSupplierText(p.title||p.name||'');
+  const variants=Array.isArray(p.variants)?p.variants:[];
+  const available=variants.filter(v=>v.available!==false);
+  const variant=available.find(v=>Number(v.price)>0)||variants.find(v=>Number(v.price)>0)||variants[0]||{};
+  const aed=Number(variant.price)||0;
+  const sizes=(p.options||[]).filter(o=>/size|shoe size/i.test(o.name||'')).flatMap(o=>o.values||[]);
+  const image=p.images?.[0]?.src||p.images?.[0]?.url||p.image?.src||'';
+  const handle=p.handle||String(p.id||'');
+  if(!title||!image||!handle)return null;
+  return {id:'HADI-'+(p.id||handle),name:title,cat:'صنادل نسائية تركية',department:'أحذية نسائية',price:aed?Math.round(aed/3.6725*100)/100:0,desc:cleanSupplierText(p.body_html||p.description||'موديل نسائي من كتالوج CEYO-HADI في دبي. السعر المنشور بالموقع سعر تجزئة استرشادي محوّل إلى الدولار، ويجب تأكيد سعر الجملة والتوفر والمقاس قبل اعتماد الطلب.'),img:image,supplier_name:supplier,supplier_catalog:base+'/products/'+handle,sizes:[...new Set(sizes)],colors:[],image_illustrative:false,price_type:aed?'published_retail_price':'wholesale_quote_required',retail_reference_aed:aed};
+ }).filter(Boolean);
+}
 function importTradeWomensShoes(data){
  const list=Array.isArray(data)?data:[];
  return importTradeDubai(list).filter(p=>p.name&&p.img).map(p=>({...p,department:'أحذية نسائية',cat:'أحذية نسائية',supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.supplier_catalog||'https://tradedubai.ae/product-category/apparel-accessories/'}));
@@ -517,6 +565,7 @@ async function loadOnlineSupplierCatalogs(){
   ['marhabaKids',()=>fetchMarhabaKidsCatalog(),x=>x],
   ['tradeKids',()=>fetchTradeKidsCatalog(),importTradeKidsCatalog],
    ['tradeWomensShoes',()=>fetchTradeWomensShoesCatalog(),importTradeWomensShoes],
+  ['hadiWomenShoes',()=>fetchHadiWomenShoesCatalog(),importHadiWomenShoes],
   ['rizqe',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.rizqe),importRizqe],
   ['byzmr',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.byzmr),importByZmr],
   ['tradeDubai',()=>fetchWooPages(ONLINE_SUPPLIER_SOURCES.tradeDubai,3),importTradeDubai],
