@@ -313,12 +313,14 @@ function supplierCloudRow(p){
 }
 async function loadCentralSupplierCatalog(){
  if(!sb)return;
+ window.centralSupplierCatalogLoading=true;
  try{
   const rows=[];for(let from=0;from<10000;from+=1000){const {data,error}=await sb.from('supplier_catalog_products').select('*').order('id').range(from,from+999);if(error)throw error;if(!data?.length)break;rows.push(...data);if(data.length<1000)break;}
   const cloud=rows.map(p=>({id:p.id,name:p.name,department:p.department||'عبايات',cat:p.category||'أخرى',price:Number(p.price)||0,desc:p.description||'',img:p.image_url,supplier_name:p.supplier_name||'',supplier_catalog:p.supplier_catalog||'',price_type:p.price_type||''})).filter(p=>p.img);
   if(cloud.length){mergeSupplierProducts(cloud,true);render(currentProductFilter||'الكل');}
   window.centralSupplierCatalogCount=cloud.length;
  }catch(e){console.warn('Central supplier catalogue not ready:',e.message);}
+ finally{window.centralSupplierCatalogLoading=false;render(currentProductFilter||'الكل');}
 }
 async function startSupplierCatalogLoading(){
  await loadCentralSupplierCatalog();
@@ -463,7 +465,7 @@ function render(cat='الكل'){
  const count=document.getElementById('catalogCount');if(count)count.textContent=visible.length+' منتج';
  const status=document.getElementById('catalogStatus');
  const mobileStatus=window.mobileDepartmentImportStatus||{};
- const loading=activeDepartment==='موبايلات'&&!mobileStatus.finished;
+ const loading=window.centralSupplierCatalogLoading===true||(activeDepartment==='موبايلات'&&!mobileStatus.finished)||(window.onlineSupplierCatalogLoading===true);
  if(status){const label=visible.length?'المنتجات الظاهرة ضمن قسم '+activeDepartment:(loading?'عم نحمّل كتالوج الموردين…':'ما في منتجات منشورة بهالقسم حالياً');status.querySelector('strong').textContent=label;status.querySelector('.liveDot').style.background=loading?'#d3a13d':'#2c9b65';}
  const shown=visible.slice(0,productLimit);
  root.innerHTML=visible.length?shown.map(p=>'<article class="product" data-product-id="'+escapeHtml(p.id)+'"><div class="photo"><button class="favoriteBtn '+(favoriteIds.includes(String(p.id))?'saved':'')+'" aria-label="إضافة للمفضلة" title="إضافة للمفضلة" onclick="event.stopPropagation();toggleFavorite(\''+escapeHtml(p.id)+'\')">'+(favoriteIds.includes(String(p.id))?'♥':'♡')+'</button><img src="'+escapeHtml(proxiedImage(p.img))+'" data-original="'+escapeHtml(p.img||'')+'" data-fallback="'+escapeHtml(productFallback(p.department))+'" data-stage="0" alt="'+escapeHtml(p.name)+'" loading="lazy" onerror="recoverProductImage(this)"><span class="tag">'+escapeHtml(p.cat)+'</span>'+(p.image_illustrative?'<span class="photoNote">صورة توضيحية</span>':'')+'</div><div class="pinfo"><h3>'+escapeHtml(p.name)+'</h3><div class="sub">'+escapeHtml(p.cat||'مختار بعناية')+'</div><div class="price">'+(Number(p.price)>0?Number(p.price).toFixed(2)+' <small>USD</small>':'السعر قيد التأكيد')+'</div><button onclick="productAction(\''+escapeHtml(p.id)+'\')">عرض المنتج</button></div></article>').join(''):'<div class="emptyDept"><div class="emptyIcon">'+(activeDepartment==='كلاشات خليجية'?'🩴':activeDepartment==='أحذية نسائية'?'👠':activeDepartment==='مكياج'?'💄':activeDepartment==='ملابس أطفال'?'🧸':activeDepartment==='حقائب'?'👜':activeDepartment==='موبايلات'?'📱':activeDepartment==='عطور'?'🌸':activeDepartment==='عناية بالبشرة'?'🧴':'✨')+'</div><h3>'+(loading?'عم نجهّز عرض المنتجات…':'ما في منتجات منشورة حالياً بقسم '+escapeHtml(activeDepartment))+'</h3><p>'+(loading?'عم نحاول نجيب صور وبيانات المنتجات من كتالوجات الموردين، ورح تظهر المنتجات هون أول ما تجهز.':'القسم موجود، لكن ما رح نعرض منتجات وهمية أو أسعار غير مؤكدة. تابعي القسم أو تواصلي معنا لطلب موديل محدد.')+'</p><a class="primary" href="https://wa.me/'+SUPPORT_WHATSAPP+'?text='+encodeURIComponent('مرحباً، مهتمة بقسم '+activeDepartment+' في متجر لمسة خليجية. بدي استفسر عن المنتجات المتوفرة.')+'" target="_blank" rel="noopener">استفسري على واتساب</a></div>';
