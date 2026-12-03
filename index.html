@@ -359,7 +359,7 @@ function supplierCloudRow(p){
  if(!p||!p.id||!p.name||!image.startsWith('http'))return null;
  return {id:String(p.id),name:String(p.name).slice(0,240),department:String(p.department||'عبايات'),category:String(p.cat||p.category||'أخرى'),price:Number(p.price)||0,description:String(p.desc||p.description||''),image_url:image,supplier_name:String(p.supplier_name||''),supplier_catalog:String(p.supplier_catalog||''),price_type:String(p.price_type||'published_retail_price'),updated_at:new Date().toISOString()};
 }
-async function loadCentralSupplierCatalog(){
+async async function loadCentralSupplierCatalog(){
  if(!sb)return;
  window.centralSupplierCatalogLoading=true;
  try{
