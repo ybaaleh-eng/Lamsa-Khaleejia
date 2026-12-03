@@ -123,7 +123,7 @@ function importRizqe(data){
 function importByZmr(data){
  const list=Array.isArray(data?.products)?data.products:[];return list.map(p=>{const sizes=supplierOptions(p,'size');const colors=supplierOptions(p,'color');const retailAed=Number(p.variants?.[0]?.price||0);const retailUsd=retailAed>0?Math.round(retailAed/3.6725*100)/100:0;return {id:'BZ-'+p.id,name:cleanSupplierText(p.title),cat:'كلاش عربي',department:'كلاشات خليجية',price:retailUsd,supplier_price_aed:0,supplier_currency:'AED',desc:cleanSupplierText(p.body_html||'صندل عربي رجالي/أولاد من مجموعة BY ZMR. السعر المعروض سعر مفرد استرشادي منشور لدى المورد، وليس سعر جملة. يُعاد تأكيد السعر والتوفر والمقاس قبل تثبيت الطلب.'),img:p.images?.[0]?.src||'',supplier_name:'BY ZMR – الإمارات',supplier_catalog:'https://www.byzmr.ae/products/'+p.handle,sizes:sizes.length?sizes:['المقاسات تؤكد عند الطلب'],colors,image_illustrative:false,retail_reference_aed:retailAed,price_type:'supplier_retail_reference'};}).filter(p=>p.name&&p.img);
 }
-function tradeDepartment(p){if(p&&p._forcedDepartment==='ملابس أطفال')return 'ملابس أطفال';const categoryNames=(p.categories||[]).map(x=>x.name||'').filter(n=>!/(apparel\\s*&\\s*accessories|apparel|all products|uncategorized)/i.test(n)).join(' ');const c=categoryNames.toLowerCase()+' '+String(p.name||'').toLowerCase()+' '+cleanSupplierText(p.short_description||p.description||'').toLowerCase();if(/abaya|burqa|kaftan/.test(c))return 'عبايات';if(/kids|children|baby|infant/.test(c))return 'ملابس أطفال';if(/arabic sandal|men.s sandal|slipper|kandura sandal|leather sandal/.test(c))return 'كلاشات خليجية';if(/footwear|shoes|women.s shoe|sandal|heel|sneaker/.test(c))return 'أحذية نسائية';if(/handbag|backpack|bag/.test(c))return 'حقائب';if(/makeup|cosmetic|beauty|lipstick|lip gloss|mascara|eyeliner|kajal|foundation|concealer|blush|eyeshadow|eye shadow|nail polish|lip liner|compact powder|setting spray|primer|false lashes|make up/.test(c))return 'مكياج';if(/skin care|skincare|serum|moistur|cleanser|sunscreen|toner|face wash|sheet mask/.test(c))return 'عناية بالبشرة';if(/perfume|fragrance|attar/.test(c))return 'عطور';if(/accessor|jewel|jewell|earring|necklace|bracelet|watch|wallet|belt|sunglass|comb|hair clip/.test(c))return 'إكسسوارات';return '';}
+function tradeDepartment(p){if(p&&p._forcedDepartment==='ملابس أطفال')return 'ملابس أطفال';if(p&&p._forcedDepartment==='أحذية نسائية')return 'أحذية نسائية';const categoryNames=(p.categories||[]).map(x=>x.name||'').filter(n=>!/(apparel\\s*&\\s*accessories|apparel|all products|uncategorized)/i.test(n)).join(' ');const c=categoryNames.toLowerCase()+' '+String(p.name||'').toLowerCase()+' '+cleanSupplierText(p.short_description||p.description||'').toLowerCase();if(/abaya|burqa|kaftan/.test(c))return 'عبايات';if(/kids|children|baby|infant/.test(c))return 'ملابس أطفال';if(/arabic sandal|men.s sandal|slipper|kandura sandal|leather sandal/.test(c))return 'كلاشات خليجية';if(/footwear|shoes|women.s shoe|sandal|heel|sneaker/.test(c))return 'أحذية نسائية';if(/handbag|backpack|bag/.test(c))return 'حقائب';if(/makeup|cosmetic|beauty|lipstick|lip gloss|mascara|eyeliner|kajal|foundation|concealer|blush|eyeshadow|eye shadow|nail polish|lip liner|compact powder|setting spray|primer|false lashes|make up/.test(c))return 'مكياج';if(/skin care|skincare|serum|moistur|cleanser|sunscreen|toner|face wash|sheet mask/.test(c))return 'عناية بالبشرة';if(/perfume|fragrance|attar/.test(c))return 'عطور';if(/accessor|jewel|jewell|earring|necklace|bracelet|watch|wallet|belt|sunglass|comb|hair clip/.test(c))return 'إكسسوارات';return '';}
 function importFittoMobileAccessories(html){
  if(!html)return [];
  const doc=document.createElement('div');doc.innerHTML=html;
@@ -410,14 +410,22 @@ async function fetchTradeWomensShoesCatalog(){
  while(changed){changed=false;for(const x of list){if(x?.id&&ids.has(Number(x.parent))&&!ids.has(Number(x.id))&&!excludedCat.test(String(x.name||'')+' '+String(x.slug||''))){ids.add(Number(x.id));changed=true;}}}
  let raw=[];
  if(ids.size){const batches=await Promise.all([...ids].map(id=>fetchWooPages(endpoint+'?per_page=100&category='+id,4)));raw=batches.flat();}
- if(!raw.length){const terms=['women shoes','ladies shoes','women sandals','women heels','women footwear','ladies footwear'];const batches=await Promise.all(terms.map(term=>fetchWooPages(endpoint+'?per_page=100&search='+encodeURIComponent(term),2)));raw=batches.flat();}
- const unique=[...new Map(raw.filter(p=>p?.id).map(p=>[String(p.id),p])).values()];
- return unique.filter(p=>{
-  const cats=(p.categories||[]).map(x=>String(x.name||'')+' '+String(x.slug||'')).join(' ');
+ const isWomenShoe=p=>{
+  const catsText=(p.categories||[]).map(x=>String(x.name||'')+' '+String(x.slug||'')).join(' ');
   const title=String(p.name||'')+' '+cleanSupplierText(p.short_description||p.description||'');
-  if(excludedCat.test(cats+' '+title))return false;
-  return shoeCat.test(cats)||/women|woman|ladies|lady|heels?|pumps?|flats?|ballerina|stilettos?|wedges?|mules?|court shoes?/i.test(title);
- }).map(p=>({...p,_forcedDepartment:'أحذية نسائية',categories:[...(p.categories||[]),{name:'Women Shoes'}]}));
+  if(excludedCat.test(catsText+' '+title))return false;
+  return shoeCat.test(catsText)||/women|woman|ladies|lady|heels?|pumps?|flats?|ballerina|stilettos?|wedges?|mules?|court shoes?|women.?s shoes?|ladies shoes?/i.test(title);
+ };
+ let unique=[...new Map(raw.filter(p=>p?.id).map(p=>[String(p.id),p])).values()];
+ let selected=unique.filter(isWomenShoe);
+ // Search by product wording if the supplier category endpoint is missing, generic, or returns no usable shoe products.
+ if(!selected.length){
+  const terms=['women shoes','ladies shoes','women sandals','ladies sandals','women heels','ladies heels','women footwear','ladies footwear','women flats'];
+  const batches=await Promise.all(terms.map(term=>fetchWooPages(endpoint+'?per_page=100&search='+encodeURIComponent(term),2)));
+  unique=[...new Map([...unique,...batches.flat()].filter(p=>p?.id).map(p=>[String(p.id),p])).values()];
+  selected=unique.filter(isWomenShoe);
+ }
+ return selected.map(p=>({...p,_forcedDepartment:'أحذية نسائية',categories:[...(p.categories||[]),{name:'Women Shoes'}]}));
 }
 function importTradeWomensShoes(data){
  const list=Array.isArray(data)?data:[];
