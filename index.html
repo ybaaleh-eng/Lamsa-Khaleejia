@@ -530,6 +530,42 @@ function importTradeWomensShoes(data){
  return importTradeDubai(list).filter(p=>p.name&&p.img).map(p=>({...p,department:'أحذية نسائية',cat:'أحذية نسائية',supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.supplier_catalog||'https://tradedubai.ae/product-category/apparel-accessories/'}));
 }
 async function fetchTradeCategoryCatalogs(){const cats=await fetchSupplierJson('https://tradedubai.ae/wp-json/wc/store/v1/products/categories?per_page=100');const list=Array.isArray(cats)?cats:[];const wanted=[{re:/make.?up|cosmetic|beauty/,dept:'مكياج'},{re:/shoe|footwear|sandal/,dept:'أحذية نسائية'},{re:/kid|children|baby|infant/,dept:'ملابس أطفال'},{re:/bag|handbag|purse/,dept:'حقائب'},{re:/perfume|fragrance|attar/,dept:'عطور'},{re:/skin.?care|skincare|face.?care/,dept:'عناية بالبشرة'},{re:/accessor|jewel|watch|hair/,dept:'إكسسوارات'}];const matches=[];for(const c of list){const nm=String(c.name||'')+' '+String(c.slug||'');const m=wanted.find(x=>x.re.test(nm));if(m&&c.id)matches.push({id:c.id,dept:m.dept,name:c.name});}const batches=await Promise.all(matches.map(async c=>{const products=await fetchWooPages('https://tradedubai.ae/wp-json/wc/store/v1/products?per_page=100&category='+c.id,4);return products.map(p=>({...p,categories:[...(p.categories||[]),{name:c.name}],_forcedDepartment:c.dept}));}));return batches.flat();}
+async function fetchMarwanKidsCatalog(){
+ const handles=['girls','boys','baby-girls','baby-boys'];
+ const batches=await Promise.all(handles.map(async handle=>{
+  const data=await fetchSupplierJson('https://marwanfashion.com/collections/'+handle+'/products.json?limit=250');
+  return {handle,products:Array.isArray(data?.products)?data.products:[]};
+ }));
+ const out=[];const seen=new Set();
+ for(const batch of batches){
+  for(const p of batch.products){
+   if(!p||!p.id||seen.has(String(p.id)))continue;
+   seen.add(String(p.id));
+   const title=cleanSupplierText(p.title||p.name);
+   const images=Array.isArray(p.images)?p.images:[];
+   const image=images[0]?.src||images[0]?.url||'';
+   if(!title||!image)continue;
+   const variants=Array.isArray(p.variants)?p.variants:[];
+   const listedAed=Number(variants.find(v=>v.available!==false&&Number(v.price)>0)?.price||variants.find(v=>Number(v.price)>0)?.price||0);
+   const listedUsd=listedAed>0?Math.round(listedAed/3.6725*100)/100:0;
+   const options=Array.isArray(p.options)?p.options:[];
+   const sizes=[...new Set(options.filter(o=>/size/i.test(o.name||'')).flatMap(o=>o.values||[]).map(String))];
+   const colors=[...new Set(options.filter(o=>/color|colour/i.test(o.name||'')).flatMap(o=>o.values||[]).map(String))];
+   const gender=batch.handle.includes('girl')?'بناتي':'ولادي';
+   const age=batch.handle.startsWith('baby-')?'رضّع':'أطفال';
+   out.push({
+    id:'MW-KID-'+p.id,name:title,cat:batch.handle,department:'ملابس أطفال',
+    price:listedUsd,desc:cleanSupplierText(p.body_html||p.description||'')+' — '+gender+' '+age+' من كتالوج Marwan Fashion في دبي. السعر المنشور محوّل من الدرهم إلى الدولار كمرجع تجزئة لدى المورد، وليس سعر جملة؛ التوفر وسعر الجملة يؤكدان قبل تثبيت الطلب.',
+    img:image,supplier_name:'Marwan Fashion – دبي',
+    supplier_catalog:'https://marwanfashion.com/products/'+p.handle,
+    sizes,colors,image_illustrative:false,
+    price_type:listedUsd>0?'published_retail_price_reference':'wholesale_quote_required',
+    retail_reference_aed:listedAed
+   });
+  }
+ }
+ return out;
+}
 function importShopifyBags(data,supplierName,baseUrl,prefix){
  const list=Array.isArray(data?.products)?data.products:[];
  return list.map(p=>{const title=cleanSupplierText(p.title||p.name);const handle=p.handle||'';const image=p.images?.[0]?.src||p.images?.[0]||'';const variants=Array.isArray(p.variants)?p.variants:[];const options=(p.options||[]).filter(o=>/color|colour/i.test(o.name||'')).flatMap(o=>o.values||[]);return {id:prefix+'-'+(p.id||handle||title.toLowerCase().replace(/[^a-z0-9]+/g,'-')),name:title,cat:'حقائب نسائية',department:'حقائب',price:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:cleanSupplierText(p.body_html||p.description||'حقيبة نسائية من كتالوج المورد. السعر المعروض قيد التأكيد لأن السعر المنشور قد يكون تجزئة وليس جملة.'),img:image,supplier_name:supplierName,supplier_catalog:baseUrl+'/products/'+handle,sizes:[],colors:[...new Set(options)],image_illustrative:false,price_type:'wholesale_quote_required',retail_reference_aed:Number(variants[0]?.price)||0};}).filter(p=>p.name&&p.img);
@@ -613,6 +649,7 @@ async function loadOnlineSupplierCatalogs(){
  const later=[
   ['qualityAbaya',()=>fetchWooPages('https://qualityabaya.com/wp-json/wc/store/v1/products?per_page=100',2),importQualityAbaya],
   ['marhabaKids',()=>fetchMarhabaKidsCatalog(),x=>x],
+  ['marwanKids',()=>fetchMarwanKidsCatalog(),x=>x],
   ['hmsnKids',()=>fetchHmsnKidsCatalog(),x=>x],
   ['tradeKids',()=>fetchTradeKidsCatalog(),importTradeKidsCatalog],
    ['tradeWomensShoes',()=>fetchTradeWomensShoesCatalog(),importTradeWomensShoes],
@@ -696,7 +733,7 @@ function openModal(id){document.getElementById(id).classList.add('show')}functio
 const SUPABASE_URL='https://zonohlmodisspqnefdrr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_cMqIopDCHaeWrjysX8V2YQ_x37SUfpB';
 let sb=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY) : null;
-function initializeSupabaseClient(){if(!sb&&window.supabase?.createClient){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);loadStoreProducts();initCustomerAuth();loadCentralSupplierCatalog();}}
+function initializeSupabaseClient(){if(!sb&&window.supabase?.createClient){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);loadStoreProducts();initCustomerAuth();startSupplierCatalogLoading();}}
 
 let customerSession=null;
 function isAdminUser(user){return !!user&&user.email?.toLowerCase()==='ybaaleh@gmail.com'&&user.app_metadata?.role==='admin';}
