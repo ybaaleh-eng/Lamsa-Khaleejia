@@ -739,7 +739,7 @@ function askPriceOnWhatsApp(id){
  if(!product){toast('ما قدرنا نحدد المنتج، حدّثي الصفحة وجربي مرة تانية');return;}
  const productPage='https://lamsa-khaleejia.pages.dev/#collection';
  const imageUrl=String(product.img||'').trim();
- const message=['مرحباً، بدي استفسر عن سعر وتوفر هالمنتج من متجر لمسة خليجية 🌸','اسم المنتج: '+(product.name||'منتج من المتجر'),'القسم: '+(product.department||product.cat||'—'),imageUrl?'صورة المنتج: '+imageUrl:'','رابط المتجر: '+productPage].filter(Boolean).join('\\n');
+ const message=['مرحباً، بدي استفسر عن سعر وتوفر هالمنتج من متجر لمسة خليجية 🌸','اسم المنتج: '+(product.name||'منتج من المتجر'),'القسم: '+(product.department||product.cat||'—'),imageUrl?'صورة المنتج: '+imageUrl:'','رابط المتجر: '+productPage].filter(Boolean).join(String.fromCharCode(10));
  location.href='https://wa.me/'+SUPPORT_WHATSAPP+'?text='+encodeURIComponent(message);
 }
 function productAction(id){choose(id);}
