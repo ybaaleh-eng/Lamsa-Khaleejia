@@ -121,6 +121,34 @@ function importByZmr(data){
  const list=Array.isArray(data?.products)?data.products:[];return list.map(p=>{const sizes=supplierOptions(p,'size');const colors=supplierOptions(p,'color');const retailAed=Number(p.variants?.[0]?.price||0);const retailUsd=retailAed>0?Math.round(retailAed/3.6725*100)/100:0;return {id:'BZ-'+p.id,name:cleanSupplierText(p.title),cat:'كلاش عربي',department:'كلاشات خليجية',price:retailUsd,supplier_price_aed:0,supplier_currency:'AED',desc:cleanSupplierText(p.body_html||'صندل عربي رجالي/أولاد من مجموعة BY ZMR. السعر المعروض سعر مفرد استرشادي منشور لدى المورد، وليس سعر جملة. يُعاد تأكيد السعر والتوفر والمقاس قبل تثبيت الطلب.'),img:p.images?.[0]?.src||'',supplier_name:'BY ZMR – الإمارات',supplier_catalog:'https://www.byzmr.ae/products/'+p.handle,sizes:sizes.length?sizes:['المقاسات تؤكد عند الطلب'],colors,image_illustrative:false,retail_reference_aed:retailAed,price_type:'supplier_retail_reference'};}).filter(p=>p.name&&p.img);
 }
 function tradeDepartment(p){const categoryNames=(p.categories||[]).map(x=>x.name||'').filter(n=>!/(apparel\\s*&\\s*accessories|apparel|all products|uncategorized)/i.test(n)).join(' ');const c=categoryNames.toLowerCase()+' '+String(p.name||'').toLowerCase()+' '+cleanSupplierText(p.short_description||p.description||'').toLowerCase();if(/abaya|burqa|kaftan/.test(c))return 'عبايات';if(/kids|children|baby|infant/.test(c))return 'ملابس أطفال';if(/arabic sandal|men.s sandal|slipper|kandura sandal|leather sandal/.test(c))return 'كلاشات خليجية';if(/footwear|shoes|women.s shoe|sandal|heel|sneaker/.test(c))return 'أحذية نسائية';if(/handbag|backpack|bag/.test(c))return 'حقائب';if(/makeup|cosmetic|beauty|lipstick|lip gloss|mascara|eyeliner|kajal|foundation|concealer|blush|eyeshadow|eye shadow|nail polish|lip liner|compact powder|setting spray|primer|false lashes|make up/.test(c))return 'مكياج';if(/skin care|skincare|serum|moistur|cleanser|sunscreen|toner|face wash|sheet mask/.test(c))return 'عناية بالبشرة';if(/perfume|fragrance|attar/.test(c))return 'عطور';if(/accessor|jewel|jewell|earring|necklace|bracelet|watch|wallet|belt|sunglass|comb|hair clip/.test(c))return 'إكسسوارات';return '';}
+function importNavasMobilesHtml(html){
+ if(!html)return [];
+ const doc=document.createElement('div');doc.innerHTML=html;
+ const out=[];const seen=new Set();
+ const mobileName=/(iphone|ipad|samsung galaxy|redmi|xiaomi|honor|pixel|motorola|oppo|vivo|oneplus|realme|huawei|tecno|infinix)/i;
+ const links=[...doc.querySelectorAll('a[href]')];
+ for(const a of links){
+  const rawName=cleanSupplierText(a.textContent||a.getAttribute('aria-label')||a.getAttribute('title')||'').replace(/\s+/g,' ').trim();
+  if(!mobileName.test(rawName)||rawName.length>220)continue;
+  let href='';try{href=new URL(a.getAttribute('href'),'https://www.navas.ae').href;}catch(e){continue;}
+  if(seen.has(href)||href.includes('#'))continue;
+  let node=a,card=null,img='';
+  for(let depth=0;node&&depth<7;depth++,node=node.parentElement){
+   const candidate=node.querySelector?.('img');
+   const src=candidate?.getAttribute('data-src')||candidate?.getAttribute('data-lazy-src')||candidate?.getAttribute('src')||candidate?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
+   if(src&&!src.startsWith('data:')&&!/logo|icon|avatar/i.test(src)){card=node;img=src;break;}
+  }
+  if(!card||!img)continue;
+  const heading=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title],[class*=name]')?.textContent||rawName).slice(0,180);
+  if(!mobileName.test(heading))continue;
+  let image='';try{image=new URL(img,'https://www.navas.ae').href;}catch(e){continue;}
+  seen.add(href);
+  const desc=cleanSupplierText(card.textContent||'').slice(0,500);
+  const isTablet=/ipad|tab/i.test(heading);
+  out.push({id:'NAV-MOB-'+href.split('/').filter(Boolean).pop().toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:heading,cat:isTablet?'أجهزة لوحية':'هواتف ذكية',department:'موبايلات',price:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:(desc||'جهاز جديد ومختوم مع ضمان حسب كتالوج المورد.')+' السعر بالجملة غير منشور؛ نطلب عرض سعر وتأكيد المخزون والنسخة والضمان من المورد قبل تثبيت الطلب.',img:image,supplier_name:'Navas Technology – دبي',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'});
+ }
+ return out;
+}
 function importTradeDubai(data){
  const list=Array.isArray(data)?data:(data?.products||[]);return list.map(p=>{const department=tradeDepartment(p);const raw=p.prices||{};const amount=Number(raw.price||0)/Math.pow(10,Number(raw.currency_minor_unit??2));const currency=String(raw.currency_code||'AED').toUpperCase();const costUsd=currency==='AED'?amount/3.6725:currency==='USD'?amount:0;const selling=costUsd>0?Math.round(costUsd*1.5*100)/100:0;return {id:'TD-'+p.id,name:cleanSupplierText(p.name),cat:(p.categories||[])[0]?.name||'تشكيلة مختارة',department,price:selling,supplier_price_aed:currency==='AED'?amount:0,supplier_price_usd:currency==='USD'?amount:0,supplier_currency:currency,desc:cleanSupplierText(p.description||p.short_description||'منتج من كتالوج TradeDubai التجاري. السعر والتوفر النهائيان يؤكدان قبل اعتماد الطلب.'),img:supplierProductImage(p),supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.permalink||'https://tradedubai.ae/product-category/apparel-accessories/',sizes:[],colors:[],image_illustrative:false};}).filter(p=>p.department&&p.name&&p.img);
 }
@@ -316,7 +344,8 @@ async function loadOnlineSupplierCatalogs(){
   ['tradeAccessories',()=>fetchTradeAccessoriesCatalog(),x=>x],
   ['applesBags',()=>fetchSupplierJson('https://www.apples.ae/products.json?limit=100'),x=>importShopifyBags(x,'Apples – دبي','https://www.apples.ae','APB')],
   ['arcadBags',()=>fetchWooPages('https://arcad.ae/store/wp-json/wc/store/v1/products?per_page=100',2),x=>importWooBags(x,'Arcad Wholesale – دبي','https://arcad.ae/store/','ARC')],
-  ['chrisbellaBags',()=>fetchSupplierHtml('https://chrisbelladubai.ae/products'),x=>importBagHtml(x,'Chrisbella – دبي','https://chrisbelladubai.ae','CHB')]
+  ['chrisbellaBags',()=>fetchSupplierHtml('https://chrisbelladubai.ae/products'),x=>importBagHtml(x,'Chrisbella – دبي','https://chrisbelladubai.ae','CHB')],
+  ['navasMobiles',()=>fetchSupplierHtml('https://www.navas.ae/shop/mobile-phones-tablets'),importNavasMobilesHtml]
  ];
  await Promise.all(later.map(([label,job,convert])=>safe(label,job,convert)));
  status.finished=true;
