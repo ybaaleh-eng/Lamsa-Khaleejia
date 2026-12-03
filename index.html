@@ -807,7 +807,7 @@ async function setStoreOrderItemPrice(orderId,itemIndex){
  toast('تم حفظ السعر، وسيظهر للزبون ضمن تفاصيل طلبه');
  await loadAdminOrders();
 }
-function setStoreOrderStatus(id,status){const {error}=await sb.from('store_order_requests').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error){toast('تعذر تحديث حالة الطلب: '+error.message);return;}toast('تم تحديث حالة الطلب');await loadAdminOrders();}
+async function setStoreOrderStatus(id,status){const {error}=await sb.from('store_order_requests').update({status,updated_at:new Date().toISOString()}).eq('id',id);if(error){toast('تعذر تحديث حالة الطلب: '+error.message);return;}toast('تم تحديث حالة الطلب');await loadAdminOrders();}
 const ORDER_STATUS_LABELS={new:'تم استلام الطلب',processing:'قيد المتابعة',completed:'مكتمل',cancelled:'ملغي'};
 async function trackOrder(){
  const id=document.getElementById('trackOrderId').value.trim();
