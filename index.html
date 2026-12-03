@@ -427,6 +427,40 @@ async function fetchTradeWomensShoesCatalog(){
  }
  return selected.map(p=>({...p,_forcedDepartment:'أحذية نسائية',categories:[...(p.categories||[]),{name:'Women Shoes'}]}));
 }
+async function fetchWelconeWomenShoesCatalog(){
+ const base='https://welconellc.com/wp-json/wc/store/v1/products';
+ const cats=await fetchSupplierJson('https://welconellc.com/wp-json/wc/store/v1/products/categories?per_page=100');
+ const list=Array.isArray(cats)?cats:[];
+ const wanted=/women|ladies|footwear|shoe|slipper|sandal/i;
+ const excluded=/men|boys|kids|children|baby|infant/i;
+ const roots=list.filter(c=>c?.id&&wanted.test(String(c.name||'')+' '+String(c.slug||''))&&!excluded.test(String(c.name||'')+' '+String(c.slug||'')));
+ const ids=new Set(roots.map(c=>Number(c.id)));
+ let changed=true;
+ while(changed){changed=false;for(const c of list){if(c?.id&&ids.has(Number(c.parent))&&!ids.has(Number(c.id))&&!excluded.test(String(c.name||'')+' '+String(c.slug||''))){ids.add(Number(c.id));changed=true;}}}
+ let raw=[];
+ if(ids.size){const batches=await Promise.all([...ids].map(id=>fetchWooPages(base+'?per_page=100&category='+id,3)));raw=batches.flat();}
+ if(!raw.length){
+  const terms=['women slippers','ladies shoes','women sandals','ladies footwear'];
+  const batches=await Promise.all(terms.map(term=>fetchWooPages(base+'?per_page=100&search='+encodeURIComponent(term),2)));
+  raw=batches.flat();
+ }
+ const unique=[...new Map(raw.filter(p=>p?.id).map(p=>[String(p.id),p])).values()];
+ return unique.filter(p=>{
+  const text=(p.name||'')+' '+(p.categories||[]).map(c=>c.name||c.slug||'').join(' ')+' '+cleanSupplierText(p.short_description||p.description||'');
+  return !excluded.test(text)&&/(women|ladies|woman|female)/i.test(text);
+ }).map(p=>({...p,_forcedDepartment:'أحذية نسائية',categories:[...(p.categories||[]),{name:'Women Footwear'}]}));
+}
+function importWelconeWomenShoes(data){
+ const list=Array.isArray(data)?data:[];
+ return importTradeDubai(list).filter(p=>p.name&&p.img).map(p=>({...p,department:'أحذية نسائية',cat:'أحذية نسائية',supplier_name:'WELCONE Clothing Line – الشارقة',supplier_catalog:p.supplier_catalog||'https://welconellc.com/'}));
+}
+function fetchAjmanWomenShoesCatalog(){
+ return [
+  {id:'GULF-LADIES-LEATHER-SANDAL',name:'صندل نسائي جلدي – Gulf Footwear',cat:'صنادل جلدية نسائية',department:'أحذية نسائية',price:0,desc:'صندل نسائي جلدي من كتالوج Gulf Footwear، مصنع أحذية في المنطقة الصناعية الجديدة بعجمان. السعر والمقاسات والتوفر قيد التأكيد مباشرة من المورد.',img:'https://img500.exportersindia.com/product_images/bc-500/2018/7/1827188/leather-sandal-ladies-1531119707-4078629.jpeg',supplier_name:'Gulf Footwear Co. – عجمان',supplier_catalog:'https://www.exportersindia.com/ae/gulf-footwear-co-llc/footwear.htm',sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'},
+  {id:'AJWA-M2604',name:'حذاء نسائي موديل M-2604',cat:'أحذية نسائية',department:'أحذية نسائية',price:0,desc:'موديل نسائي معروض ضمن قسم ladies footwear لدى AJWA General Trading في الجرف 2، عجمان. السعر والمقاسات والتوفر قيد التأكيد من المورد.',img:'https://img1.wsimg.com/isteam/ip/175a824b-1f2b-499d-928a-f57ccb732468/M-2604-1.png/:/rs=w:1300,h:800',supplier_name:'AJWA General Trading LLC – عجمان',supplier_catalog:'https://ajwageneraltrading.com/',sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'},
+  {id:'AJWA-M2591',name:'حذاء نسائي موديل M-2591',cat:'أحذية نسائية',department:'أحذية نسائية',price:0,desc:'موديل نسائي معروض ضمن قسم ladies footwear لدى AJWA General Trading في الجرف 2، عجمان. السعر والمقاسات والتوفر قيد التأكيد من المورد.',img:'https://img1.wsimg.com/isteam/ip/175a824b-1f2b-499d-928a-f57ccb732468/M-2591-2.png/:/rs=w:1300,h:800',supplier_name:'AJWA General Trading LLC – عجمان',supplier_catalog:'https://ajwageneraltrading.com/',sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'}
+ ];
+}
 async function fetchHadiWomenShoesCatalog(){
  const collection='https://hadishop.ae/collections/ceyo-womens-anatomical-turkish-sandals';
  const api=collection+'/products.json?limit=250';
@@ -566,6 +600,8 @@ async function loadOnlineSupplierCatalogs(){
   ['tradeKids',()=>fetchTradeKidsCatalog(),importTradeKidsCatalog],
    ['tradeWomensShoes',()=>fetchTradeWomensShoesCatalog(),importTradeWomensShoes],
   ['hadiWomenShoes',()=>fetchHadiWomenShoesCatalog(),importHadiWomenShoes],
+  ['welconeWomenShoes',()=>fetchWelconeWomenShoesCatalog(),importWelconeWomenShoes],
+  ['ajmanWomenShoes',()=>fetchAjmanWomenShoesCatalog(),x=>x],
   ['rizqe',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.rizqe),importRizqe],
   ['byzmr',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.byzmr),importByZmr],
   ['tradeDubai',()=>fetchWooPages(ONLINE_SUPPLIER_SOURCES.tradeDubai,3),importTradeDubai],
