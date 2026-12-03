@@ -398,6 +398,31 @@ async function fetchTradeKidsCatalog(){
  return unique.filter(p=>isKids({name:(p.categories||[]).map(c=>c.name||c.slug||'').join(' '),slug:p.slug})||/kids|children|baby|infant|boy|girl|toddler|newborn/i.test(String(p.name||'')+' '+cleanSupplierText(p.short_description||p.description||''))).map(p=>({...p,categories:[...(p.categories||[]),{name:'Kids Clothing'}],_forcedDepartment:'ملابس أطفال'}));
 }
 function importTradeKidsCatalog(data){const list=Array.isArray(data)?data:[];const rows=list.filter(p=>p&&p.name&&(/kids|children|baby|infant/i.test((p.categories||[]).map(c=>c.name||c.slug||'').join(' '))||p._forcedDepartment==='ملابس أطفال')).map(p=>{const realImage=supplierProductImage(p);return {...p,images:realImage?(p.images||[{src:realImage}]):[{src:productFallback('ملابس أطفال')}],categories:[...(p.categories||[]),{name:'Kids Clothing'}]};});const out=importTradeDubai(rows).map(p=>({...p,department:'ملابس أطفال',cat:'ملابس أطفال',image_illustrative:!supplierProductImage(rows.find(x=>'TD-'+x.id===p.id)||{})}));return out;}
+async function fetchTradeWomensShoesCatalog(){
+ const endpoint='https://tradedubai.ae/wp-json/wc/store/v1/products';
+ const cats=await fetchSupplierJson('https://tradedubai.ae/wp-json/wc/store/v1/products/categories?per_page=100');
+ const list=Array.isArray(cats)?cats:[];
+ const shoeCat=/shoe|footwear|sandal|heel|pump|flat|boot|sneaker|women.?s.?footwear|ladies.?shoe/i;
+ const excludedCat=/men.?s|boys|kids|children|baby|infant/i;
+ const roots=list.filter(x=>x?.id&&shoeCat.test(String(x.name||'')+' '+String(x.slug||''))&&!excludedCat.test(String(x.name||'')+' '+String(x.slug||'')));
+ const ids=new Set(roots.map(x=>Number(x.id)));
+ let changed=true;
+ while(changed){changed=false;for(const x of list){if(x?.id&&ids.has(Number(x.parent))&&!ids.has(Number(x.id))&&!excludedCat.test(String(x.name||'')+' '+String(x.slug||''))){ids.add(Number(x.id));changed=true;}}}
+ let raw=[];
+ if(ids.size){const batches=await Promise.all([...ids].map(id=>fetchWooPages(endpoint+'?per_page=100&category='+id,4)));raw=batches.flat();}
+ if(!raw.length){const terms=['women shoes','ladies shoes','women sandals','women heels','women footwear','ladies footwear'];const batches=await Promise.all(terms.map(term=>fetchWooPages(endpoint+'?per_page=100&search='+encodeURIComponent(term),2)));raw=batches.flat();}
+ const unique=[...new Map(raw.filter(p=>p?.id).map(p=>[String(p.id),p])).values()];
+ return unique.filter(p=>{
+  const cats=(p.categories||[]).map(x=>String(x.name||'')+' '+String(x.slug||'')).join(' ');
+  const title=String(p.name||'')+' '+cleanSupplierText(p.short_description||p.description||'');
+  if(excludedCat.test(cats+' '+title))return false;
+  return shoeCat.test(cats)||/women|woman|ladies|lady|heels?|pumps?|flats?|ballerina|stilettos?|wedges?|mules?|court shoes?/i.test(title);
+ }).map(p=>({...p,_forcedDepartment:'أحذية نسائية',categories:[...(p.categories||[]),{name:'Women Shoes'}]}));
+}
+function importTradeWomensShoes(data){
+ const list=Array.isArray(data)?data:[];
+ return importTradeDubai(list).filter(p=>p.name&&p.img).map(p=>({...p,department:'أحذية نسائية',cat:'أحذية نسائية',supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.supplier_catalog||'https://tradedubai.ae/product-category/apparel-accessories/'}));
+}
 async function fetchTradeCategoryCatalogs(){const cats=await fetchSupplierJson('https://tradedubai.ae/wp-json/wc/store/v1/products/categories?per_page=100');const list=Array.isArray(cats)?cats:[];const wanted=[{re:/make.?up|cosmetic|beauty/,dept:'مكياج'},{re:/shoe|footwear|sandal/,dept:'أحذية نسائية'},{re:/kid|children|baby|infant/,dept:'ملابس أطفال'},{re:/bag|handbag|purse/,dept:'حقائب'},{re:/perfume|fragrance|attar/,dept:'عطور'},{re:/skin.?care|skincare|face.?care/,dept:'عناية بالبشرة'},{re:/accessor|jewel|watch|hair/,dept:'إكسسوارات'}];const matches=[];for(const c of list){const nm=String(c.name||'')+' '+String(c.slug||'');const m=wanted.find(x=>x.re.test(nm));if(m&&c.id)matches.push({id:c.id,dept:m.dept,name:c.name});}const batches=await Promise.all(matches.map(async c=>{const products=await fetchWooPages('https://tradedubai.ae/wp-json/wc/store/v1/products?per_page=100&category='+c.id,4);return products.map(p=>({...p,categories:[...(p.categories||[]),{name:c.name}],_forcedDepartment:c.dept}));}));return batches.flat();}
 function importShopifyBags(data,supplierName,baseUrl,prefix){
  const list=Array.isArray(data?.products)?data.products:[];
@@ -483,6 +508,7 @@ async function loadOnlineSupplierCatalogs(){
   ['qualityAbaya',()=>fetchWooPages('https://qualityabaya.com/wp-json/wc/store/v1/products?per_page=100',2),importQualityAbaya],
   ['marhabaKids',()=>fetchMarhabaKidsCatalog(),x=>x],
   ['tradeKids',()=>fetchTradeKidsCatalog(),importTradeKidsCatalog],
+   ['tradeWomensShoes',()=>fetchTradeWomensShoesCatalog(),importTradeWomensShoes],
   ['rizqe',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.rizqe),importRizqe],
   ['byzmr',()=>fetchSupplierJson(ONLINE_SUPPLIER_SOURCES.byzmr),importByZmr],
   ['tradeDubai',()=>fetchWooPages(ONLINE_SUPPLIER_SOURCES.tradeDubai,3),importTradeDubai],
