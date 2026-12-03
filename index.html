@@ -184,6 +184,12 @@ async function loadCentralSupplierCatalog(){
   window.centralSupplierCatalogCount=cloud.length;
  }catch(e){console.warn('Central supplier catalogue not ready:',e.message);}
 }
+async function startSupplierCatalogLoading(){
+ await loadCentralSupplierCatalog();
+ if(!sb)return;
+ try{const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)&&!window.supplierCatalogImportStarted)await loadOnlineSupplierCatalogs();}
+ catch(e){console.warn('Supplier catalogue startup:',e.message);}
+}
 async function syncSupplierCatalogToCloud(){
  if(!sb||!isAdminUser(customerSession?.user)||window.supplierCatalogSyncRunning)return;
  const source=items.filter(p=>p&&p.supplier_catalog&&p.img&&String(p.img).startsWith('http'));
@@ -268,6 +274,7 @@ function restoreSupplierProducts(){
  try{const cached=JSON.parse(localStorage.getItem(SUPPLIER_CATALOG_CACHE_KEY)||'[]');if(Array.isArray(cached)&&cached.length)mergeSupplierProducts(cached,false);}catch(e){console.warn('Supplier cache read failed',e);}
 }
 async function loadOnlineSupplierCatalogs(){
+ if(window.supplierCatalogImportStarted)return;window.supplierCatalogImportStarted=true;
  const status={};window.onlineSupplierCatalogStatus=status;
  const publish=(label,products)=>{const list=Array.isArray(products)?products:[];status[label]=list.length;if(list.length){mergeSupplierProducts(list,true);render(currentProductFilter||'الكل');}};
  const safe=async(label,job,convert)=>{try{const raw=await job();const products=convert(raw)||[];publish(label,products);}catch(e){status[label]='failed';console.warn('Supplier load failed:',label,e);}};
@@ -336,7 +343,7 @@ function initializeSupabaseClient(){if(!sb&&window.supabase?.createClient){sb=wi
 let customerSession=null;
 function isAdminUser(user){return !!user&&user.email?.toLowerCase()==='ybaaleh@gmail.com'&&user.app_metadata?.role==='admin';}
 function openAccount(){if(isAdminUser(customerSession?.user)){openAdmin();return;}const modal=document.getElementById('accountModal');if(!modal)return;modal.classList.add('show');refreshAccountUI();}
-async function initCustomerAuth(){if(!sb)return;const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)&&window.onlineSupplierCatalogStatus?.finished)syncSupplierCatalogToCloud();sb.auth.onAuthStateChange((_event,session)=>{customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)&&window.onlineSupplierCatalogStatus?.finished)syncSupplierCatalogToCloud();if(document.getElementById('accountModal').classList.contains('show'))refreshAccountUI();});}
+async function initCustomerAuth(){if(!sb)return;const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)){if(window.onlineSupplierCatalogStatus?.finished)syncSupplierCatalogToCloud();else if(!window.supplierCatalogImportStarted)loadOnlineSupplierCatalogs();}sb.auth.onAuthStateChange((_event,session)=>{customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)){if(window.onlineSupplierCatalogStatus?.finished)syncSupplierCatalogToCloud();else if(!window.supplierCatalogImportStarted)loadOnlineSupplierCatalogs();}if(document.getElementById('accountModal').classList.contains('show'))refreshAccountUI();});}
 function refreshAccountNav(){const b=document.getElementById('accountNavBtn');if(b)b.textContent=isAdminUser(customerSession?.user)?'لوحة الإدارة':customerSession?'حسابي':'دخول / حساب جديد';}
 async function refreshAccountUI(){const forms=document.getElementById('authForms'),dash=document.getElementById('accountDashboard');if(!forms||!dash)return;forms.style.display='block';dash.style.display='none';if(!sb){toast('خدمة الحسابات لم تتحمل. حدّثي الصفحة وجربي مرة ثانية.');return;}try{const {data:{session},error}=await sb.auth.getSession();if(error)throw error;customerSession=session;forms.style.display=session?'none':'block';dash.style.display=session?'block':'none';if(session){document.getElementById('accountWelcome').textContent='أهلاً فيكي، '+(session.user.user_metadata?.full_name||session.user.email)+' — طلباتك محفوظة بحسابك.';await loadMyOrders();}}catch(e){console.error('Account session:',e);toast('تعذر فتح الحساب: '+(e.message||'خطأ اتصال'));}}
 async function customerSignUp(){if(!sb){toast('خدمة التسجيل غير متاحة حالياً. أعيدي تحميل الصفحة.');return;}const name=document.getElementById('authName').value.trim(),email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(email.toLowerCase()==='ybaaleh@gmail.com'){toast('هذا البريد مخصص للإدارة، استخدمي تسجيل دخول الإدارة.');return;}if(!name||!email||password.length<6){toast('اكتبي الاسم والبريد وكلمة مرور من 6 أحرف على الأقل');return;}try{const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(data.session){customerSession=data.session;await refreshAccountUI();refreshAccountNav();toast('أهلاً فيكي! تم إنشاء حسابك');}else{toast('تم إنشاء الحساب. افتحي بريدك واضغطي رابط التأكيد، وبعدها سجّلي الدخول.');}}catch(e){console.error('Signup:',e);toast('تعذر إنشاء الحساب: '+(e.message||'تحققي من الاتصال والبريد'));}}
@@ -396,9 +403,9 @@ restoreSupplierProducts();
 render();
 loadStoreProducts();
 setTimeout(()=>hydrateSupplierImages(),500);
-loadOnlineSupplierCatalogs();
+startSupplierCatalogLoading();
 updateCartCount();
-if(sb){initCustomerAuth();loadCentralSupplierCatalog();}else{window.addEventListener('supabase-ready',initializeSupabaseClient,{once:true});}
+if(sb){initCustomerAuth();}else{window.addEventListener('supabase-ready',initializeSupabaseClient,{once:true});}
 renderMakeupSupplierDirectory();
 const accountButton=document.getElementById('accountNavBtn');
 if(accountButton)accountButton.addEventListener('click',function(ev){ev.preventDefault();openAccount();});
