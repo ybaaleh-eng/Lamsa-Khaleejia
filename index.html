@@ -169,11 +169,22 @@ async function fetchAlMaharaSkincareCatalog(){
  const unique=new Map();for(const p of all)unique.set(String(p.id),p);
  return [...unique.values()];
 }
-async function fetchAlMaharaAccessoriesCatalog(){
- const html=await fetchSupplierHtml('https://amamtrading.com/category/makeup-makeup-brushes-accessories');
- const keep=/brush|sponge|eyelash curler|false nails|makeup bag|tweezer|nail file|nail clipper|beauty tool|applicator|puff|hair clip|hair band|headband|comb|makeup mirror/i;
- return importAlMaharaHtml(html,'إكسسوارات').filter(p=>keep.test(p.name)).map(p=>({...p,id:String(p.id).replace(/^AMH-SK-/,'AMH-ACC-'),cat:'إكسسوارات',department:'إكسسوارات',desc:'إكسسوار وأداة تجميل من كتالوج Al Mahara Beauty. السعر المعروض هو السعر المنشور بالمفرد محوّلاً إلى الدولار، وسعر الجملة والتوفر النهائي يؤكدان قبل تثبيت الطلب.',supplier_name:'Al Mahara Beauty – الإمارات',price_type:p.price>0?'published_retail_price':'wholesale_quote_required'}));
+async function fetchTradeAccessoriesCatalog(){
+ const categoryUrl='https://tradedubai.ae/wp-json/wc/store/v1/products/categories?slug=accessories';
+ let categories=await fetchSupplierJson(categoryUrl);
+ if(!Array.isArray(categories))categories=categories?.data||categories?.categories||[];
+ let category=categories.find(c=>String(c.slug||'').toLowerCase()==='accessories')||categories[0];
+ if(!category?.id)return [];
+ const pages=await Promise.all(Array.from({length:8},(_,i)=>fetchSupplierJson('https://tradedubai.ae/wp-json/wc/store/v1/products?category='+encodeURIComponent(category.id)+'&per_page=100&page='+(i+1))));
+ const raw=pages.flatMap(x=>Array.isArray(x)?x:(x?.products||[]));
+ const relevant=/accessor|belt|eyewear|sunglass|handbag|wallet|purse|jewel|jewelry|watch|scarf|wrap|hat|cap|tie|hair clip|hair band|headband|bracelet|necklace|earring|ring|brooch|fashion bag/i;
+ return importTradeDubai(raw).filter(p=>{
+  const source=raw.find(x=>'TD-'+x.id===p.id);
+  const names=(source?.categories||[]).map(c=>c.name||'').join(' ')+' '+(source?.name||'');
+  return relevant.test(names);
+ }).map(p=>({...p,department:'إكسسوارات',cat:(raw.find(x=>'TD-'+x.id===p.id)?.categories||[]).map(c=>c.name).filter(Boolean).slice(-1)[0]||'إكسسوارات',desc:'إكسسوار من كتالوج TradeDubai التجاري في الإمارات. السعر المعروض محسوب من السعر المنشور بالمورد، والتوفر النهائي يؤكد قبل تثبيت الطلب.',supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.supplier_catalog||'https://tradedubai.ae/product-category/apparel-accessories/accessories/'}));
 }
+
 // Central supplier catalogue: public reads, admin-only writes (see supabase/supplier_catalog.sql).
 function supplierCloudRow(p){
  const image=String(p.img||'');
@@ -302,6 +313,7 @@ async function loadOnlineSupplierCatalogs(){
   ['alMaharaMakeup',()=>fetchSupplierHtml('https://amamtrading.com/category/makeup-complexion'),x=>importAlMaharaHtml(x)],
   ['alMaharaSkincare',()=>fetchAlMaharaSkincareCatalog(),x=>x],
   ['alMaharaAccessories',()=>fetchAlMaharaAccessoriesCatalog(),x=>x],
+  ['tradeAccessories',()=>fetchTradeAccessoriesCatalog(),x=>x],
   ['applesBags',()=>fetchSupplierJson('https://www.apples.ae/products.json?limit=100'),x=>importShopifyBags(x,'Apples – دبي','https://www.apples.ae','APB')],
   ['arcadBags',()=>fetchWooPages('https://arcad.ae/store/wp-json/wc/store/v1/products?per_page=100',2),x=>importWooBags(x,'Arcad Wholesale – دبي','https://arcad.ae/store/','ARC')],
   ['chrisbellaBags',()=>fetchSupplierHtml('https://chrisbelladubai.ae/products'),x=>importBagHtml(x,'Chrisbella – دبي','https://chrisbelladubai.ae','CHB')]
