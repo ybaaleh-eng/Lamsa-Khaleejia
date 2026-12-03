@@ -121,6 +121,64 @@ function importByZmr(data){
  const list=Array.isArray(data?.products)?data.products:[];return list.map(p=>{const sizes=supplierOptions(p,'size');const colors=supplierOptions(p,'color');const retailAed=Number(p.variants?.[0]?.price||0);const retailUsd=retailAed>0?Math.round(retailAed/3.6725*100)/100:0;return {id:'BZ-'+p.id,name:cleanSupplierText(p.title),cat:'كلاش عربي',department:'كلاشات خليجية',price:retailUsd,supplier_price_aed:0,supplier_currency:'AED',desc:cleanSupplierText(p.body_html||'صندل عربي رجالي/أولاد من مجموعة BY ZMR. السعر المعروض سعر مفرد استرشادي منشور لدى المورد، وليس سعر جملة. يُعاد تأكيد السعر والتوفر والمقاس قبل تثبيت الطلب.'),img:p.images?.[0]?.src||'',supplier_name:'BY ZMR – الإمارات',supplier_catalog:'https://www.byzmr.ae/products/'+p.handle,sizes:sizes.length?sizes:['المقاسات تؤكد عند الطلب'],colors,image_illustrative:false,retail_reference_aed:retailAed,price_type:'supplier_retail_reference'};}).filter(p=>p.name&&p.img);
 }
 function tradeDepartment(p){const categoryNames=(p.categories||[]).map(x=>x.name||'').filter(n=>!/(apparel\\s*&\\s*accessories|apparel|all products|uncategorized)/i.test(n)).join(' ');const c=categoryNames.toLowerCase()+' '+String(p.name||'').toLowerCase()+' '+cleanSupplierText(p.short_description||p.description||'').toLowerCase();if(/abaya|burqa|kaftan/.test(c))return 'عبايات';if(/kids|children|baby|infant/.test(c))return 'ملابس أطفال';if(/arabic sandal|men.s sandal|slipper|kandura sandal|leather sandal/.test(c))return 'كلاشات خليجية';if(/footwear|shoes|women.s shoe|sandal|heel|sneaker/.test(c))return 'أحذية نسائية';if(/handbag|backpack|bag/.test(c))return 'حقائب';if(/makeup|cosmetic|beauty|lipstick|lip gloss|mascara|eyeliner|kajal|foundation|concealer|blush|eyeshadow|eye shadow|nail polish|lip liner|compact powder|setting spray|primer|false lashes|make up/.test(c))return 'مكياج';if(/skin care|skincare|serum|moistur|cleanser|sunscreen|toner|face wash|sheet mask/.test(c))return 'عناية بالبشرة';if(/perfume|fragrance|attar/.test(c))return 'عطور';if(/accessor|jewel|jewell|earring|necklace|bracelet|watch|wallet|belt|sunglass|comb|hair clip/.test(c))return 'إكسسوارات';return '';}
+function importFittoMobileAccessories(html){
+ if(!html)return [];
+ const doc=document.createElement('div');doc.innerHTML=html;
+ const out=[];const seen=new Set();
+ for(const a of doc.querySelectorAll('a[href*="/products/"]')){
+  const hrefRaw=a.getAttribute('href')||'';let href='';try{href=new URL(hrefRaw,'https://mobileaccessoriesdubai.com').href;}catch(e){continue;}
+  if(seen.has(href))continue;
+  let node=a,card=null,img='';
+  for(let depth=0;node&&depth<7;depth++,node=node.parentElement){
+   const im=node.querySelector?.('img');const src=im?.getAttribute('data-src')||im?.getAttribute('data-lazy-src')||im?.getAttribute('src')||im?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
+   if(src&&!src.startsWith('data:')&&!/logo|icon|avatar/i.test(src)){card=node;img=src;break;}
+  }
+  if(!card||!img)continue;
+  let name=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title],[class*=name]')?.textContent||a.textContent||a.getAttribute('title')||'').trim().slice(0,190);
+  if(!name||name.length<5)continue;
+  const text=cleanSupplierText(card.textContent||'');
+  const m=text.match(/AED\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i);
+  const aed=m?Number(m[1].replace(/,/g,'')):0;
+  let image='';try{image=new URL(img,'https://mobileaccessoriesdubai.com').href;}catch(e){continue;}
+  const category=/watch band|apple watch/i.test(name)?'أساور ساعات ذكية':/screen protector|tempered glass|privacy glass/i.test(name)?'حماية الشاشة':/case|cover|tablet case/i.test(name)?'كفرات وأغطية':/charger|cable|usb/i.test(name)?'شواحن وكابلات':/earphone|earbud|headphone|speaker/i.test(name)?'سماعات وصوت':/power bank|battery/i.test(name)?'باور بانك وبطاريات':/holder|stand/i.test(name)?'حوامل الموبايل':'إكسسوارات الموبايل';
+  seen.add(href);
+  out.push({id:'FITTO-'+href.split('/').filter(Boolean).pop(),name,cat:category,department:'موبايلات',price:aed?Math.round((aed/3.6725)*1.35*100)/100:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:'إكسسوار موبايل من كتالوج FITTO / Concept Bath Trading في دبي. سعر القطعة المنشور من المورد قبل هامش المتجر؛ عبوات الجملة تبدأ من 12 قطعة، ويؤكد التوفر والتوافق قبل الطلب.',img:image,supplier_name:'FITTO – Concept Bath Trading – دبي',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:aed?'published_supplier_price_with_store_margin':'wholesale_quote_required',retail_reference_aed:aed});
+ }
+ return out;
+}
+function importCellularGeeksPhones(html){
+ if(!html)return [];
+ const doc=document.createElement('div');doc.innerHTML=html;
+ const out=[];const seen=new Set();
+ const model=/(iphone\s*(?:1[2-8]|se)|galaxy\s*(?:s|z|a)\s*\d|pixel\s*\d|motorola\s*(?:razr|edge|g\d)|moto\s*(?:razr|edge|g\d))/i;
+ for(const a of doc.querySelectorAll('a[href]')){
+  const raw=cleanSupplierText(a.textContent||a.getAttribute('aria-label')||a.getAttribute('title')||'').trim();
+  if(!model.test(raw)||raw.length>180)continue;
+  let href='';try{href=new URL(a.getAttribute('href'),'https://cellulargeeks.ae').href;}catch(e){continue;}
+  if(seen.has(href))continue;
+  let node=a,card=null,img='';
+  for(let d=0;node&&d<6;d++,node=node.parentElement){const im=node.querySelector?.('img');const src=im?.getAttribute('data-src')||im?.getAttribute('data-lazy-src')||im?.getAttribute('src')||'';if(src&&!src.startsWith('data:')&&!/logo|icon/i.test(src)){card=node;img=src;break;}}
+  if(!card||!img)continue;
+  const name=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title],[class*=model]')?.textContent||raw).slice(0,180);
+  let image='';try{image=new URL(img,'https://cellulargeeks.ae').href;}catch(e){continue;}
+  seen.add(href);
+  out.push({id:'CG-MOB-'+href.split('/').filter(Boolean).pop().replace(/[^a-z0-9-]/gi,''),name,cat:/iphone/i.test(name)?'Apple iPhone':/galaxy/i.test(name)?'Samsung Galaxy':/pixel/i.test(name)?'Google Pixel':'Motorola',department:'موبايلات',price:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:'موديل هاتف ضمن كتالوج CellularGeeks في ديرة، دبي. الأسعار والذاكرة واللون والدرجة (جديد أو مستعمل) والمخزون تُطلب مباشرة من المورد قبل اعتماد الطلب.',img:image,supplier_name:'CellularGeeks – ديرة دبي',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:'wholesale_quote_required'});
+ }
+ return out;
+}
+async function loadMobileDepartmentCatalog(){
+ if(window.mobileDepartmentImportStarted)return;window.mobileDepartmentImportStarted=true;
+ const publish=list=>{if(list.length){mergeSupplierProducts(list,true);render(currentProductFilter||'الكل');}};
+ try{
+  const pages=await Promise.all([1,2,3,4].map(n=>fetchSupplierHtml('https://mobileaccessoriesdubai.com/c/mobile?page='+n)));
+  const accessories=pages.flatMap(importFittoMobileAccessories);publish(accessories);
+  const phonesHtml=await fetchSupplierHtml('https://cellulargeeks.ae/');
+  const phones=importCellularGeeksPhones(phonesHtml);publish(phones);
+  window.mobileDepartmentImportStatus={accessories:accessories.length,phones:phones.length,finished:true};
+  if(isAdminUser(customerSession?.user))await syncSupplierCatalogToCloud();
+  console.info('Mobile department catalogue:',window.mobileDepartmentImportStatus);
+ }catch(e){window.mobileDepartmentImportStatus={error:String(e)};console.warn('Mobile department import failed',e);}
+}
 function importNavasMobilesHtml(html){
  if(!html)return [];
  const doc=document.createElement('div');doc.innerHTML=html;
@@ -230,6 +288,7 @@ async function loadCentralSupplierCatalog(){
 }
 async function startSupplierCatalogLoading(){
  await loadCentralSupplierCatalog();
+ loadMobileDepartmentCatalog();
  if(!sb)return;
  try{const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)&&!window.supplierCatalogImportStarted)await loadOnlineSupplierCatalogs();}
  catch(e){console.warn('Supplier catalogue startup:',e.message);}
