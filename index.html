@@ -169,6 +169,11 @@ async function fetchAlMaharaSkincareCatalog(){
  const unique=new Map();for(const p of all)unique.set(String(p.id),p);
  return [...unique.values()];
 }
+async function fetchAlMaharaAccessoriesCatalog(){
+ const html=await fetchSupplierHtml('https://amamtrading.com/category/makeup-makeup-brushes-accessories');
+ const keep=/brush|sponge|eyelash curler|false nails|makeup bag|tweezer|nail file|nail clipper|beauty tool|applicator|puff|hair clip|hair band|headband|comb|makeup mirror/i;
+ return importAlMaharaHtml(html,'إكسسوارات').filter(p=>keep.test(p.name)).map(p=>({...p,id:String(p.id).replace(/^AMH-SK-/,'AMH-ACC-'),cat:'إكسسوارات',department:'إكسسوارات',desc:'إكسسوار وأداة تجميل من كتالوج Al Mahara Beauty. السعر المعروض هو السعر المنشور بالمفرد محوّلاً إلى الدولار، وسعر الجملة والتوفر النهائي يؤكدان قبل تثبيت الطلب.',supplier_name:'Al Mahara Beauty – الإمارات',price_type:p.price>0?'published_retail_price':'wholesale_quote_required'}));
+}
 // Central supplier catalogue: public reads, admin-only writes (see supabase/supplier_catalog.sql).
 function supplierCloudRow(p){
  const image=String(p.img||'');
@@ -296,6 +301,7 @@ async function loadOnlineSupplierCatalogs(){
   ['makeupHtml',()=>fetchSupplierHtml('https://sumahavvi.com/products'),importSumahavviHtml],
   ['alMaharaMakeup',()=>fetchSupplierHtml('https://amamtrading.com/category/makeup-complexion'),x=>importAlMaharaHtml(x)],
   ['alMaharaSkincare',()=>fetchAlMaharaSkincareCatalog(),x=>x],
+  ['alMaharaAccessories',()=>fetchAlMaharaAccessoriesCatalog(),x=>x],
   ['applesBags',()=>fetchSupplierJson('https://www.apples.ae/products.json?limit=100'),x=>importShopifyBags(x,'Apples – دبي','https://www.apples.ae','APB')],
   ['arcadBags',()=>fetchWooPages('https://arcad.ae/store/wp-json/wc/store/v1/products?per_page=100',2),x=>importWooBags(x,'Arcad Wholesale – دبي','https://arcad.ae/store/','ARC')],
   ['chrisbellaBags',()=>fetchSupplierHtml('https://chrisbelladubai.ae/products'),x=>importBagHtml(x,'Chrisbella – دبي','https://chrisbelladubai.ae','CHB')]
