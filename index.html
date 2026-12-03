@@ -432,7 +432,7 @@ async function fetchWelconeWomenShoesCatalog(){
  const cats=await fetchSupplierJson('https://welconellc.com/wp-json/wc/store/v1/products/categories?per_page=100');
  const list=Array.isArray(cats)?cats:[];
  const wanted=/women|ladies|footwear|shoe|slipper|sandal/i;
- const excluded=/men|boys|kids|children|baby|infant/i;
+ const excluded=/\\bmen(?:'s)?\\b|\\bmens\\b|boys|kids|children|baby|infant/i;
  const roots=list.filter(c=>c?.id&&wanted.test(String(c.name||'')+' '+String(c.slug||''))&&!excluded.test(String(c.name||'')+' '+String(c.slug||'')));
  const ids=new Set(roots.map(c=>Number(c.id)));
  let changed=true;
