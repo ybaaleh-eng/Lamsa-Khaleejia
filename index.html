@@ -252,17 +252,22 @@ function importMarhabaKidsHtml(html,gender){
  if(!html)return [];
  const doc=document.createElement('div');doc.innerHTML=html;
  const out=[];const seen=new Set();
- for(const a of doc.querySelectorAll('a[href*="/products-details/"]')){
+ const links=[...doc.querySelectorAll('a[href*="/products-details/"]')];
+ for(const a of links){
   let url='';try{url=new URL(a.getAttribute('href'),'https://marhabafashion.com').href;}catch(e){continue;}
   if(seen.has(url))continue;seen.add(url);
-  const card=a.closest('article,li,[class*="product"],[class*="Product"],[class*="card"]')||a.parentElement;
-  const img=a.querySelector('img')||card?.querySelector('img');
-  const image=img?.getAttribute('src')||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
-  const name=cleanSupplierText(a.textContent||img?.getAttribute('alt')||card?.querySelector('h2,h3,h4')?.textContent||'');
-  if(!name||!/^https?:\/\//i.test(image))continue;
+  let card=a.closest('article,li,[class*="product"],[class*="Product"],[class*="card"],[class*="item"]')||a.parentElement;
+  for(let d=0;d<4&&card&&cleanSupplierText(card.textContent).length<5;d++)card=card.parentElement;
+  const img=card?.querySelector('img')||a.querySelector('img');
+  const rawImage=img?.getAttribute('src')||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('data-image')||img?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
+  let image='';try{image=rawImage?new URL(rawImage,'https://marhabafashion.com').href:'';}catch(e){}
+  const name=cleanSupplierText(a.getAttribute('aria-label')||a.getAttribute('title')||img?.getAttribute('alt')||card?.querySelector('h2,h3,h4,[class*="title"],[class*="name"]')?.textContent||a.textContent||'');
   const detail=cleanSupplierText(card?.textContent||'');
-  const sizes=[...new Set((detail.match(/(?:0m-\d+m|\d{1,2}(?:-\d{1,2})?Y)/gi)||[]))];
-  out.push({id:'MH-'+url.split('/').filter(Boolean).pop(),name:name.slice(0,180),cat:'ملابس أطفال',department:'ملابس أطفال',price:0,desc:'تشكيلة '+gender+' من مورد ملابس أطفال في دبي. المقاسات والتوفر وسعر الجملة/البيع النهائي قيد التأكيد من المورد قبل تثبيت الطلب.',img:image,supplier_name:'Marhaba Fashion – دبي',supplier_catalog:url,sizes,colors:[],image_illustrative:false,price_type:'wholesale_quote_required'});
+  const cleanName=name.replace(/\\s*\\|\\s*(Casual|Home|Occasion|Separates).*/i,'').trim();
+  if(!cleanName||cleanName.length<3||/^(image|view|details)$/i.test(cleanName))continue;
+  const sizeText=(detail+' '+cleanName);
+  const sizes=[...new Set((sizeText.match(/(?:0m-\\d+m|\\d{1,2}(?:-\\d{1,2})?Y|\\d{1,2}m-\\d{1,2}m)/gi)||[]))];
+  out.push({id:'MH-'+url.split('/').filter(Boolean).pop(),name:cleanName.slice(0,180),cat:'ملابس أطفال',department:'ملابس أطفال',price:0,desc:'ملابس أطفال '+gender+' من كتالوج Marhaba Fashion في دبي. المقاسات والتوفر وسعر المورد غير منشورين؛ السعر قيد التأكيد قبل تثبيت الطلب.',img:image||productFallback('ملابس أطفال'),supplier_name:'Marhaba Fashion – دبي',supplier_catalog:url,sizes,colors:[],image_illustrative:!image,price_type:'wholesale_quote_required'});
  }
  return out;
 }
@@ -351,7 +356,7 @@ async function startSupplierCatalogLoading(){
  await loadCentralSupplierCatalog();
  loadMobileDepartmentCatalog();
  if(!sb)return;
- try{const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();if(isAdminUser(session?.user)&&!window.supplierCatalogImportStarted)await loadOnlineSupplierCatalogs();}
+ try{const {data:{session}}=await sb.auth.getSession();customerSession=session;refreshAccountNav();if(!window.supplierCatalogImportStarted)await loadOnlineSupplierCatalogs();}
  catch(e){console.warn('Supplier catalogue startup:',e.message);}
 }
 async function syncSupplierCatalogToCloud(){
