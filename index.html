@@ -125,7 +125,50 @@ function importTradeDubai(data){
  const list=Array.isArray(data)?data:(data?.products||[]);return list.map(p=>{const department=tradeDepartment(p);const raw=p.prices||{};const amount=Number(raw.price||0)/Math.pow(10,Number(raw.currency_minor_unit??2));const currency=String(raw.currency_code||'AED').toUpperCase();const costUsd=currency==='AED'?amount/3.6725:currency==='USD'?amount:0;const selling=costUsd>0?Math.round(costUsd*1.5*100)/100:0;return {id:'TD-'+p.id,name:cleanSupplierText(p.name),cat:(p.categories||[])[0]?.name||'تشكيلة مختارة',department,price:selling,supplier_price_aed:currency==='AED'?amount:0,supplier_price_usd:currency==='USD'?amount:0,supplier_currency:currency,desc:cleanSupplierText(p.description||p.short_description||'منتج من كتالوج TradeDubai التجاري. السعر والتوفر النهائيان يؤكدان قبل اعتماد الطلب.'),img:supplierProductImage(p),supplier_name:'TradeDubai – سوق الجملة B2B',supplier_catalog:p.permalink||'https://tradedubai.ae/product-category/apparel-accessories/',sizes:[],colors:[],image_illustrative:false};}).filter(p=>p.department&&p.name&&p.img);
 }
 async function fetchSupplierHtml(url){try{const r=await fetchWithTimeout(url,{headers:{Accept:'text/html'}},6500);if(r.ok)return await r.text();}catch(e){}try{const r=await fetchWithTimeout('https://api.allorigins.win/raw?url='+encodeURIComponent(url),{},4500);if(r.ok)return await r.text();}catch(e){}return '';}
-function importAlMaharaHtml(html){if(!html)return [];const doc=document.createElement('div');doc.innerHTML=html;const out=[];const seen=new Set();const anchors=[...doc.querySelectorAll('a[href]')].filter(a=>/product/i.test(a.getAttribute('href')||''));for(const link of anchors){let card=link.closest('article,li')||link.parentElement?.parentElement?.parentElement||link.parentElement;if(!card)continue;const name=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title]')?.textContent||link.textContent||card.textContent).slice(0,180);if(!name||seen.has(name))continue;const image=card.querySelector('img');const img=image?.getAttribute('data-src')||image?.getAttribute('data-lazy-src')||image?.getAttribute('src')||'';if(!img||img.startsWith('data:'))continue;const text=cleanSupplierText(card.textContent);const match=text.match(/AED\\s*([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?)/i);const retailAed=match?Number(match[1].replace(/,/g,'')):0;const href=link.href||('https://amamtrading.com'+link.getAttribute('href'));seen.add(name);out.push({id:'AMH-'+out.length+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name,cat:'مكياج',department:'مكياج',price:retailAed?Math.round(retailAed/3.6725*100)/100:0,supplier_price_aed:0,supplier_currency:'AED',desc:'منتج من كتالوج Al Mahara المنشور. السعر المعروض بالدولار محسوب من سعر المفرد المنشور بالدرهم، ويُعاد تأكيد السعر والتوفر قبل تثبيت الطلب.',img:img.startsWith('http')?img:new URL(img,'https://amamtrading.com').href,supplier_name:'Al Mahara Beauty – الإمارات',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:retailAed?'supplier_retail_reference':'price_confirmation'});}return out;}
+function importAlMaharaHtml(html,department='مكياج'){
+ if(!html)return [];
+ const doc=document.createElement('div');doc.innerHTML=html;
+ const out=[];const seen=new Set();
+ const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\\/products\\//i.test(a.getAttribute('href')||''));
+ for(const link of links){
+  let href='';try{href=new URL(link.getAttribute('href'),'https://amamtrading.com').href;}catch(e){continue;}
+  if(seen.has(href))continue;
+  let card=link.closest('article,li,[class*=product],[data-product-id]')||link.parentElement;
+  for(let depth=0;depth<5&&card;depth++){
+   const image=card.querySelector?.('img');
+   const title=card.querySelector?.('h2,h3,h4,[class*=title],[class*=name]');
+   if(image&&(title||cleanSupplierText(card.textContent).length>12))break;
+   card=card.parentElement;
+  }
+  if(!card)continue;
+  const name=cleanSupplierText(card.querySelector('h2,h3,h4,[class*=title],[class*=name]')?.textContent||link.getAttribute('title')||link.textContent||'').slice(0,180);
+  if(!name||name.length<3)continue;
+  const image=card.querySelector('img');
+  const img=image?.getAttribute('data-src')||image?.getAttribute('data-lazy-src')||image?.getAttribute('data-original')||image?.getAttribute('src')||image?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0]||'';
+  if(!img||img.startsWith('data:')||/logo|icon|placeholder/i.test(img))continue;
+  const cardText=cleanSupplierText(card.textContent);
+  const matches=[...cardText.matchAll(/AED\\s*([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?)/gi)];
+  const retailAed=matches.length?Number(matches[matches.length-1][1].replace(/,/g,'')):0;
+  let imageUrl='';try{imageUrl=new URL(img,'https://amamtrading.com').href;}catch(e){continue;}
+  const slug=href.split('/').filter(Boolean).pop().toLowerCase();
+  seen.add(href);
+  out.push({id:'AMH-SK-'+slug,name,cat:department==='عناية بالبشرة'?'العناية بالبشرة':department,department,price:retailAed?Math.round((retailAed/3.6725)*100)/100:0,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:'AED',desc:'منتج أصلي مدرج في كتالوج Al Mahara. السعر الظاهر هو السعر المنشور بالمفرد محوّلاً إلى الدولار، وسعر الجملة والتوفر النهائي يؤكدان من المورد قبل تثبيت الطلب.',img:imageUrl,supplier_name:'Al Mahara Beauty – الإمارات',supplier_catalog:href,sizes:[],colors:[],image_illustrative:false,price_type:retailAed?'published_retail_price':'wholesale_quote_required',retail_reference_aed:retailAed});
+ }
+ return out;
+}
+async function fetchAlMaharaSkincareCatalog(){
+ const base='https://amamtrading.com/category/skincare-skincare-products';
+ const all=[];
+ for(let start=1;start<=23;start+=4){
+  const pages=Array.from({length:Math.min(4,24-start)},(_,i)=>start+i);
+  const htmlPages=await Promise.all(pages.map(page=>fetchSupplierHtml(base+(page===1?'':'?page='+page))));
+  for(const html of htmlPages)all.push(...importAlMaharaHtml(html,'عناية بالبشرة'));
+  if(all.length)mergeSupplierProducts(all,true);
+  console.info('Al Mahara skincare import batch',pages[0],pages[pages.length-1],all.length);
+ }
+ const unique=new Map();for(const p of all)unique.set(String(p.id),p);
+ return [...unique.values()];
+}
 function beautyDepartment(p){const cats=(p.categories||[]).map(x=>typeof x==='string'?x:(x.name||x.slug||'')).join(' ');const c=(cats+' '+String(p.name||p.title||'')+' '+cleanSupplierText(p.description||p.short_description||p.body_html||'')).toLowerCase();if(/lipstick|lip gloss|lip tint|lip liner|mascara|eyeliner|kajal|foundation|concealer|blush|eyeshadow|eye shadow|nail polish|makeup|cosmetic|beauty berry|colors queen|sheglam|huda beauty|l.oréal|l'oreal|powder|primer|setting spray|make.?up brush/.test(c))return 'مكياج';if(/perfume|fragrance|eau de parfum|attar|body mist/.test(c))return 'عطور';if(/serum|moistur|cleanser|sunscreen|toner|skincare|skin care|face wash|mask|ampoule|cream|pore|retinol|hyaluronic|vitamin c|niacinamide|exfoliat|micellar|eye cream|spf|sun.?screen/.test(c))return 'عناية بالبشرة';return '';}
 function importBeautyCatalog(data,supplierName,baseUrl,prefix){const list=Array.isArray(data)?data:(data?.products||[]);return list.map(p=>{const woo=!!p.prices;const title=cleanSupplierText(p.name||p.title);const dept=beautyDepartment(p)||'مكياج';let amount=0,currency='AED';if(woo){const raw=p.prices||{};amount=Number(raw.price||0)/Math.pow(10,Number(raw.currency_minor_unit??2));currency=String(raw.currency_code||'AED').toUpperCase();}else{amount=Number(p.variants?.[0]?.price||0);currency=String(p.variants?.[0]?.price_currency||'AED').toUpperCase();}const listedUsd=amount>0?(currency==='USD'?amount:currency==='AED'?amount/3.6725:0):0;const selling=listedUsd>0?Math.round(listedUsd*1.5*100)/100:0;const image=supplierProductImage(p);const url=p.permalink||(p.handle?baseUrl+'/products/'+p.handle:baseUrl);return {id:prefix+'-'+(p.id||title.toLowerCase().replace(/[^a-z0-9]+/g,'-')),name:title,cat:dept==='مكياج'?'مكياج':dept==='عناية بالبشرة'?'العناية بالبشرة':dept==='عطور'?'عطور':'عناية وجمال',department:dept,price:selling,supplier_price_aed:0,supplier_price_usd:0,supplier_currency:currency,desc:cleanSupplierText(p.description||p.short_description||p.body_html||'منتج من كتالوج المورد. السعر المعروض محسوب من السعر المنشور مع هامش المتجر، ويُعاد تأكيد السعر والتوفر قبل تثبيت الطلب.'),img:image,supplier_name:supplierName,supplier_catalog:url,sizes:[],colors:[],image_illustrative:false,price_type:selling>0?'catalog_listed_price_with_store_margin':'wholesale_quote_required',retail_reference_aed:currency==='AED'?amount:0,retail_reference_usd:currency==='USD'?amount:0};}).filter(p=>p.department&&p.name&&p.img);}
 async function fetchTradeCategoryCatalogs(){const cats=await fetchSupplierJson('https://tradedubai.ae/wp-json/wc/store/v1/products/categories?per_page=100');const list=Array.isArray(cats)?cats:[];const wanted=[{re:/make.?up|cosmetic|beauty/,dept:'مكياج'},{re:/shoe|footwear|sandal/,dept:'أحذية نسائية'},{re:/kid|children|baby|infant/,dept:'ملابس أطفال'},{re:/bag|handbag|purse/,dept:'حقائب'},{re:/perfume|fragrance|attar/,dept:'عطور'},{re:/skin.?care|skincare|face.?care/,dept:'عناية بالبشرة'},{re:/accessor|jewel|watch|hair/,dept:'إكسسوارات'}];const matches=[];for(const c of list){const nm=String(c.name||'')+' '+String(c.slug||'');const m=wanted.find(x=>x.re.test(nm));if(m&&c.id)matches.push({id:c.id,dept:m.dept,name:c.name});}const batches=await Promise.all(matches.map(async c=>{const products=await fetchWooPages('https://tradedubai.ae/wp-json/wc/store/v1/products?per_page=100&category='+c.id,4);return products.map(p=>({...p,categories:[...(p.categories||[]),{name:c.name}],_forcedDepartment:c.dept}));}));return batches.flat();}
@@ -216,6 +259,7 @@ async function loadOnlineSupplierCatalogs(){
   ['tradeBeautyCategories',()=>fetchTradeCategoryCatalogs(),x=>{const rows=importTradeDubai(x);return rows.map(p=>{const src=x.find(v=>'TD-'+v.id===p.id);return {...p,department:src?src._forcedDepartment:p.department};});}],
   ['makeupHtml',()=>fetchSupplierHtml('https://sumahavvi.com/products'),importSumahavviHtml],
   ['alMaharaMakeup',()=>fetchSupplierHtml('https://amamtrading.com/category/makeup-complexion'),x=>importAlMaharaHtml(x)],
+  ['alMaharaSkincare',()=>fetchAlMaharaSkincareCatalog(),x=>x],
   ['applesBags',()=>fetchSupplierJson('https://www.apples.ae/products.json?limit=100'),x=>importShopifyBags(x,'Apples – دبي','https://www.apples.ae','APB')],
   ['arcadBags',()=>fetchWooPages('https://arcad.ae/store/wp-json/wc/store/v1/products?per_page=100',2),x=>importWooBags(x,'Arcad Wholesale – دبي','https://arcad.ae/store/','ARC')],
   ['chrisbellaBags',()=>fetchSupplierHtml('https://chrisbelladubai.ae/products'),x=>importBagHtml(x,'Chrisbella – دبي','https://chrisbelladubai.ae','CHB')]
